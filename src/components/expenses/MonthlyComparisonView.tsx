@@ -1305,7 +1305,7 @@ export const MonthlyComparisonView: React.FC<MonthlyComparisonViewProps> = ({
               <span className="text-base font-semibold text-on-surface">
                 Referencia Cambiaria
               </span>
-              <span className="px-2 py-0.5 bg-[#fef3c7] text-[#b45309] font-mono text-[10px] font-bold rounded">
+              <span className="px-2 py-0.5 bg-[#fef3c7] text-[#b45309] dark:bg-[#ffb95f]/20 dark:text-[#ffb95f] font-mono text-[10px] font-bold rounded">
                 BCV Oficial
               </span>
             </div>

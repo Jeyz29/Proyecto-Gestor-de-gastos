@@ -622,6 +622,17 @@ export const App: React.FC = () => {
   };
 
   const handleFocusNewExpense = () => {
+    if (activeTab !== 'monthly') {
+      setActiveTab('monthly');
+      setTimeout(() => {
+        const input = document.getElementById('expense-description-input');
+        if (input) {
+          input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          setTimeout(() => input.focus(), 250);
+        }
+      }, 120);
+      return;
+    }
     const input = document.getElementById('expense-description-input');
     if (input) {
       input.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -630,6 +641,17 @@ export const App: React.FC = () => {
   };
 
   const isDemoUser = session?.user?.email === DEMO_CREDENTIALS.email;
+  const userDisplayName = useMemo(() => {
+    if (isDemoUser) return 'Usuario Demo';
+    const raw = session?.user?.email?.split('@')[0] || 'Usuario';
+    return raw.charAt(0).toUpperCase() + raw.slice(1);
+  }, [isDemoUser, session?.user?.email]);
+
+  const userInitials = useMemo(() => {
+    if (isDemoUser) return 'DM';
+    const raw = (session?.user?.email?.split('@')[0] || 'GB').replace(/[^a-zA-Z0-9]/g, '');
+    return raw.slice(0, 2).toUpperCase() || 'GB';
+  }, [isDemoUser, session?.user?.email]);
 
   const handleSignOut = async () => {
     await supabase.auth.signOut();
@@ -661,417 +683,537 @@ export const App: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-surface text-on-surface flex">
-      {/* Barra Lateral Izquierda Fija (Desktop) */}
+      {/* Barra Lateral Izquierda Fija (Desktop — Estilo Stitch Slim Rail / Expandible) */}
       <aside
-        className={`hidden lg:flex ${isSidebarCollapsed ? 'w-28' : 'w-64'
-          } shrink-0 border-r border-slate-200/60 bg-surface flex-col fixed inset-y-0 left-0 z-40 transition-all duration-200 ease-in-out`}
+        aria-label="Navegación principal"
+        className={`hidden lg:flex ${isSidebarCollapsed ? 'w-[76px]' : 'w-64'
+          } shrink-0 border-r border-[#e2e8f0] dark:border-[#3c4a42]/40 bg-surface-container-lowest dark:bg-[#010f1f] flex-col fixed inset-y-0 left-0 z-40 transition-all duration-200 ease-in-out`}
       >
-        <div className={`${isSidebarCollapsed ? 'px-2.5 py-6' : 'p-6'} flex flex-col h-full transition-all duration-200`}>
-          {/* Brand Header: G-Budget / G-B con botón para desplegar/minimizar al mismo nivel */}
-          <div className="flex items-center justify-between gap-1 mb-8 px-0.5">
-            <div className={`flex items-center ${isSidebarCollapsed ? 'gap-1.5' : 'gap-3'} min-w-0 shrink-0`}>
-              <div
-                className={`${isSidebarCollapsed ? 'w-8 h-8 rounded-lg' : 'w-9 h-9 rounded-lg'
-                  } overflow-hidden shadow-xs shrink-0 ${isSidebarCollapsed ? 'cursor-pointer hover:opacity-90' : ''
-                  }`}
-                onClick={() => isSidebarCollapsed && setIsSidebarCollapsed(false)}
-                title={isSidebarCollapsed ? 'G-B - Clic para desplegar' : undefined}
+        <div
+          className={`${isSidebarCollapsed ? 'py-3.5 px-2.5' : 'p-5'
+            } flex flex-col justify-between h-full transition-all duration-200`}
+        >
+          {/* Sección Superior: Logo + Navegación Principal */}
+          <div className={`flex flex-col ${isSidebarCollapsed ? 'items-center gap-3' : 'gap-4'}`}>
+            {isSidebarCollapsed ? (
+              <button
+                type="button"
+                onClick={() => setIsSidebarCollapsed(false)}
+                className="w-full flex items-center justify-center gap-1 py-1.5 rounded-lg hover:bg-surface-container-low transition-colors duration-150 group cursor-pointer"
+                title="Desplegar barra lateral"
+                aria-label="Desplegar barra lateral"
               >
-                <img
-                  src="/icon.jpg"
-                  alt="G-Budget"
-                  className="w-full h-full object-cover"
-                />
+                <div className="w-9 h-9 rounded-lg overflow-hidden shadow-sm shrink-0 transition-transform duration-150 group-hover:scale-95">
+                  <img
+                    src="/icon.jpg"
+                    alt="G-Budget"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <ChevronRight className="w-4 h-4 text-on-surface-variant group-hover:text-on-surface transition-colors shrink-0" />
+              </button>
+            ) : (
+              <div className="flex items-center justify-between gap-2 px-1">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-lg overflow-hidden shadow-sm shrink-0">
+                    <img
+                      src="/icon.jpg"
+                      alt="G-Budget"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <h1 className="font-bold tracking-tight text-on-surface text-base leading-none truncate">
+                      G-Budget
+                    </h1>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsSidebarCollapsed(true)}
+                  className="p-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-colors cursor-pointer shrink-0"
+                  title="Minimizar barra lateral"
+                  aria-label="Minimizar barra lateral"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
               </div>
-              <h1
-                className={`font-extrabold tracking-tight text-on-surface leading-none ${isSidebarCollapsed ? 'text-xs font-black shrink-0 whitespace-nowrap' : 'text-lg truncate'
-                  }`}
+            )}
+
+            {/* Divisor sutil */}
+            <div
+              className={`${isSidebarCollapsed ? 'w-10' : 'w-full'
+                } h-px bg-[#e2e8f0] dark:bg-[#3c4a42]/40`}
+            />
+
+            {/* Navegación Principal */}
+            <nav
+              className={`flex flex-col ${isSidebarCollapsed ? 'items-center gap-2' : 'gap-1.5'
+                } w-full`}
+            >
+              {!isSidebarCollapsed && (
+                <p className="px-3 pb-1 text-[10px] font-mono uppercase tracking-wider text-on-surface-variant font-semibold">
+                  Módulos Contables
+                </p>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('monthly')}
+                className={
+                  isSidebarCollapsed
+                    ? `w-12 h-11 rounded-xl flex items-center justify-center transition-colors duration-150 active:scale-95 cursor-pointer ${activeTab === 'monthly'
+                      ? 'bg-surface-container-low text-secondary'
+                      : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
+                    }`
+                    : `w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors duration-150 cursor-pointer ${activeTab === 'monthly'
+                      ? 'bg-surface-container-low text-secondary font-semibold'
+                      : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-medium'
+                    }`
+                }
+                title="Gastos del Mes"
+                aria-label="Gastos del Mes"
+                aria-current={activeTab === 'monthly' ? 'page' : undefined}
               >
-                {isSidebarCollapsed ? 'G-B' : 'G-Budget'}
-              </h1>
-            </div>
+                <ListPlus className="w-5 h-5 shrink-0" />
+                {!isSidebarCollapsed && <span>Gastos del Mes</span>}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('subscriptions')}
+                className={
+                  isSidebarCollapsed
+                    ? `relative w-12 h-11 rounded-xl flex items-center justify-center transition-colors duration-150 active:scale-95 cursor-pointer ${activeTab === 'subscriptions'
+                      ? 'bg-surface-container-low text-secondary'
+                      : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
+                    }`
+                    : `w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm transition-colors duration-150 cursor-pointer ${activeTab === 'subscriptions'
+                      ? 'bg-surface-container-low text-secondary font-semibold'
+                      : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-medium'
+                    }`
+                }
+                title={`Suscripciones (${subscriptions.length})`}
+                aria-label="Suscripciones"
+                aria-current={activeTab === 'subscriptions' ? 'page' : undefined}
+              >
+                <span className={`flex items-center ${isSidebarCollapsed ? 'justify-center' : 'gap-3'}`}>
+                  <Repeat className="w-5 h-5 shrink-0" />
+                  {!isSidebarCollapsed && <span>Suscripciones</span>}
+                </span>
+                {subscriptions.length > 0 &&
+                  (isSidebarCollapsed ? (
+                    <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-secondary" />
+                  ) : (
+                    <span className="px-2 py-0.5 bg-secondary-container/60 text-on-secondary-container rounded-full text-[11px] font-mono font-bold">
+                      {subscriptions.length}
+                    </span>
+                  ))}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('comparison')}
+                className={
+                  isSidebarCollapsed
+                    ? `w-12 h-11 rounded-xl flex items-center justify-center transition-colors duration-150 active:scale-95 cursor-pointer ${activeTab === 'comparison'
+                      ? 'bg-surface-container-low text-secondary'
+                      : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
+                    }`
+                    : `w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors duration-150 cursor-pointer ${activeTab === 'comparison'
+                      ? 'bg-surface-container-low text-secondary font-semibold'
+                      : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-medium'
+                    }`
+                }
+                title="Comparativa Mensual"
+                aria-label="Comparativa Mensual"
+                aria-current={activeTab === 'comparison' ? 'page' : undefined}
+              >
+                <BarChart3 className="w-5 h-5 shrink-0" />
+                {!isSidebarCollapsed && <span>Comparativa Mensual</span>}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedYear(Number(selectedMonth.slice(0, 4)));
+                  setActiveTab('annual');
+                }}
+                className={
+                  isSidebarCollapsed
+                    ? `w-12 h-11 rounded-xl flex items-center justify-center transition-colors duration-150 active:scale-95 cursor-pointer ${activeTab === 'annual'
+                      ? 'bg-surface-container-low text-secondary'
+                      : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
+                    }`
+                    : `w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors duration-150 cursor-pointer ${activeTab === 'annual'
+                      ? 'bg-surface-container-low text-secondary font-semibold'
+                      : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-medium'
+                    }`
+                }
+                title="Resumen Anual"
+                aria-label="Resumen Anual"
+                aria-current={activeTab === 'annual' ? 'page' : undefined}
+              >
+                <Calendar className="w-5 h-5 shrink-0" />
+                {!isSidebarCollapsed && <span>Resumen Anual</span>}
+              </button>
+            </nav>
+
+            {/* Divisor sutil */}
+            <div
+              className={`${isSidebarCollapsed ? 'w-10' : 'w-full'
+                } h-px bg-[#e2e8f0] dark:bg-[#3c4a42]/40`}
+            />
+
+            {/* Categorías y Subcategorías */}
             <button
               type="button"
-              onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-              className="p-1 rounded-lg text-slate-400 hover:text-on-surface hover:bg-slate-200/60 transition-colors cursor-pointer shrink-0"
-              title={isSidebarCollapsed ? 'Desplegar barra lateral' : 'Minimizar barra lateral'}
-              aria-label={isSidebarCollapsed ? 'Desplegar barra lateral' : 'Minimizar barra lateral'}
+              onClick={() => setIsCategoryModalOpen(true)}
+              className={
+                isSidebarCollapsed
+                  ? 'w-12 h-11 rounded-xl flex items-center justify-center text-secondary hover:bg-surface-container-low transition-colors duration-150 active:scale-95 cursor-pointer'
+                  : 'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-secondary hover:bg-surface-container-low font-medium transition-colors duration-150 cursor-pointer'
+              }
+              title="Categorías y Subcategorías"
+              aria-label="Categorías y Subcategorías"
             >
-              {isSidebarCollapsed ? (
-                <ChevronRight className="w-4 h-4" />
-              ) : (
-                <ChevronLeft className="w-4 h-4" />
-              )}
+              <Tags className="w-5 h-5 shrink-0" />
+              {!isSidebarCollapsed && <span>Categorías y Subcategorías</span>}
             </button>
           </div>
 
-          {/* Navegación Principal */}
-          <nav className="space-y-1 flex-1">
-            {!isSidebarCollapsed ? (
-              <p className="px-3 pb-2 text-[10px] font-mono uppercase tracking-wider text-on-surface-variant font-semibold">
-                Módulos Contables
-              </p>
-            ) : (
-              <div className="my-1 border-t border-slate-200/40" />
-            )}
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('monthly')}
-              className={`w-full flex items-center ${isSidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'
-                } rounded-lg text-sm transition-all cursor-pointer ${activeTab === 'monthly'
-                  ? 'bg-surface-container-high text-on-surface font-semibold'
-                  : 'text-slate-600 hover:bg-slate-200/50 font-medium'
-                }`}
-              title={isSidebarCollapsed ? 'Gastos del Mes' : undefined}
-            >
-              <ListPlus
-                className={`w-4 h-4 shrink-0 ${activeTab === 'monthly' ? 'text-secondary' : 'text-slate-500'
-                  }`}
-              />
-              {!isSidebarCollapsed && <span>Gastos del Mes</span>}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('subscriptions')}
-              className={`w-full flex items-center ${isSidebarCollapsed
-                  ? 'justify-center px-2 py-2.5 relative'
-                  : 'justify-between px-3 py-2.5'
-                } rounded-lg text-sm transition-all cursor-pointer ${activeTab === 'subscriptions'
-                  ? 'bg-surface-container-high text-on-surface font-semibold'
-                  : 'text-slate-600 hover:bg-slate-200/50 font-medium'
-                }`}
-              title={isSidebarCollapsed ? `Suscripciones (${subscriptions.length})` : undefined}
-            >
-              <span className={`flex items-center ${isSidebarCollapsed ? 'justify-center' : 'gap-3'}`}>
-                <Repeat
-                  className={`w-4 h-4 shrink-0 ${activeTab === 'subscriptions' ? 'text-secondary' : 'text-slate-500'
-                    }`}
-                />
-                {!isSidebarCollapsed && <span>Suscripciones</span>}
-              </span>
-              {subscriptions.length > 0 &&
-                (isSidebarCollapsed ? (
-                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-secondary" />
-                ) : (
-                  <span className="px-1.5 py-0.2 bg-secondary-container/60 text-on-secondary-container rounded-full text-[11px] font-mono font-bold">
-                    {subscriptions.length}
-                  </span>
-                ))}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('comparison')}
-              className={`w-full flex items-center ${isSidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'
-                } rounded-lg text-sm transition-all cursor-pointer ${activeTab === 'comparison'
-                  ? 'bg-surface-container-high text-on-surface font-semibold'
-                  : 'text-slate-600 hover:bg-slate-200/50 font-medium'
-                }`}
-              title={isSidebarCollapsed ? 'Comparativa Mensual' : undefined}
-            >
-              <BarChart3
-                className={`w-4 h-4 shrink-0 ${activeTab === 'comparison' ? 'text-secondary' : 'text-slate-500'
-                  }`}
-              />
-              {!isSidebarCollapsed && <span>Comparativa Mensual</span>}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedYear(Number(selectedMonth.slice(0, 4)));
-                setActiveTab('annual');
-              }}
-              className={`w-full flex items-center ${isSidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'
-                } rounded-lg text-sm transition-all cursor-pointer ${activeTab === 'annual'
-                  ? 'bg-surface-container-high text-on-surface font-semibold'
-                  : 'text-slate-600 hover:bg-slate-200/50 font-medium'
-                }`}
-              title={isSidebarCollapsed ? 'Resumen Anual' : undefined}
-            >
-              <Calendar
-                className={`w-4 h-4 shrink-0 ${activeTab === 'annual' ? 'text-secondary' : 'text-slate-500'
-                  }`}
-              />
-              {!isSidebarCollapsed && <span>Resumen Anual</span>}
-            </button>
-
-            <div className="pt-4">
-              {!isSidebarCollapsed ? (
-                <p className="px-3 pb-2 text-[10px] font-mono uppercase tracking-wider text-on-surface-variant font-semibold">
-                  Configuración
-                </p>
-              ) : (
-                <div className="my-2 border-t border-slate-200/40" />
-              )}
-              <button
-                type="button"
-                onClick={() => setIsCategoryModalOpen(true)}
-                className={`w-full flex items-center ${isSidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'
-                  } rounded-lg text-sm text-slate-600 hover:bg-slate-200/50 font-medium transition-all cursor-pointer`}
-                title={isSidebarCollapsed ? 'Categorías y Subcategorías' : undefined}
-              >
-                <Tags className="w-4 h-4 shrink-0 text-secondary" />
-                {!isSidebarCollapsed && <span>Categorías y Subcategorías</span>}
-              </button>
-            </div>
-          </nav>
-
-          {/* Tarjeta inferior de seguridad y estado */}
-          <div className="mt-auto pt-4 border-t border-slate-200/60 space-y-3">
-            {!isSidebarCollapsed ? (
-              <div className="p-3.5 rounded-xl bg-surface-container-low">
-                <div className="flex items-center gap-2 mb-1">
-                  <ShieldCheck className="w-4 h-4 text-secondary" />
-                  <span className="text-xs font-bold text-on-surface">
-                    RLS Activo
-                  </span>
-                </div>
-                <p className="text-[11px] text-on-surface-variant leading-relaxed">
-                  Libro contable protegido en Supabase con tasas históricas BCV.
-                </p>
-              </div>
-            ) : (
-              <div
-                className="flex justify-center"
-                title="Fiscal Safe · RLS Activo (Protegido en Supabase con tasas BCV)"
-              >
-                <div className="p-2 rounded-lg bg-surface-container-low text-secondary">
-                  <ShieldCheck className="w-4 h-4" />
-                </div>
-              </div>
-            )}
-
+          {/* Sección Inferior: Seguridad RLS y Cerrar Sesión */}
+          <div className={`flex flex-col ${isSidebarCollapsed ? 'items-center gap-2.5' : 'gap-3'}`}>
             <div
-              className={`flex items-center ${isSidebarCollapsed ? 'justify-center' : 'justify-between px-2'
-                } text-xs text-on-surface-variant`}
-            >
-              {!isSidebarCollapsed && (
-                <span className="truncate max-w-40" title={session.user.email}>
-                  {session.user.email}
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={handleSignOut}
-                className="p-1.5 text-slate-500 hover:text-error hover:bg-error-container/40 rounded-lg transition-colors cursor-pointer"
-                title="Cerrar sesión"
-              >
-                <LogOut className="w-4 h-4" />
-              </button>
-            </div>
+              className={`${isSidebarCollapsed ? 'w-10' : 'w-full'
+                } h-px bg-[#e2e8f0] dark:bg-[#3c4a42]/40`}
+            />
+
+            {isSidebarCollapsed ? (
+              <>
+                <div
+                  className="w-11 h-11 rounded-xl bg-surface-container-low text-secondary flex items-center justify-center"
+                  title="RLS Activo · Libro contable protegido en Supabase con tasas BCV"
+                >
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="w-11 h-11 rounded-xl flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low hover:text-error transition-colors duration-150 active:scale-95 cursor-pointer"
+                  title="Cerrar sesión"
+                  aria-label="Cerrar sesión"
+                >
+                  <LogOut className="w-5 h-5" />
+                </button>
+              </>
+            ) : (
+              <>
+                <div className="p-3.5 rounded-xl bg-surface-container-low">
+                  <div className="flex items-center gap-2 mb-1">
+                    <ShieldCheck className="w-4 h-4 text-secondary" />
+                    <span className="text-xs font-bold text-on-surface">
+                      RLS Activo
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-on-surface-variant leading-relaxed">
+                    Libro contable protegido en Supabase con tasas históricas BCV.
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-between px-2 text-xs text-on-surface-variant">
+                  <span className="truncate max-w-40" title={session.user.email}>
+                    {session.user.email}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    className="p-1.5 text-on-surface-variant hover:text-error hover:bg-error-container/40 rounded-lg transition-colors cursor-pointer"
+                    title="Cerrar sesión"
+                    aria-label="Cerrar sesión"
+                  >
+                    <LogOut className="w-4 h-4" />
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </aside>
 
       {/* Contenedor Derecho Principal */}
       <div
-        className={`flex-1 ${isSidebarCollapsed ? 'lg:pl-28' : 'lg:pl-64'
+        className={`flex-1 ${isSidebarCollapsed ? 'lg:pl-[76px]' : 'lg:pl-64'
           } min-w-0 flex flex-col transition-all duration-200 ease-in-out`}
       >
-        {/* Top Header Fijo */}
-        <header className="sticky top-0 z-30 min-h-16 py-2 sm:py-0 sm:h-16 bg-surface/85 backdrop-blur-md border-b border-slate-200/60 px-3 sm:px-6 lg:px-8 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3">
-          {/* Fila 1 Móvil / Izquierda Desktop: Logo móvil + Acciones rápidas móvil + Selector de Mes */}
-          <div className="w-full sm:w-auto flex items-center justify-between sm:justify-start gap-2 sm:gap-3">
-            <div className="flex lg:hidden items-center gap-2 shrink-0">
-              <div className="w-8 h-8 rounded-lg overflow-hidden shrink-0 shadow-xs">
-                <img src="/icon.jpg" alt="G-Budget" className="w-full h-full object-cover" />
-              </div>
-              <span className="font-extrabold text-sm text-on-surface">G-Budget</span>
-            </div>
+        {/* Global Top Header (Estilo Stitch Light & Dark Mode) */}
+        <header className="w-full bg-surface-container-lowest dark:bg-[#010f1f] shadow-sm border-b border-[#e2e8f0]/60 dark:border-[#3c4a42]/40 sticky top-0 z-30">
+          <div className="flex flex-wrap sm:flex-nowrap justify-between items-center w-full px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto min-h-16 py-2 sm:py-0 sm:h-16 gap-2 sm:gap-4">
+            {/* Izquierda: Logo + Título/Subtítulo + Navegador de Mes tipo Pill */}
+            <div className="w-full sm:w-auto flex items-center justify-between sm:justify-start gap-3 lg:gap-6 min-w-0">
+              {/* Brand Anchor con nuestro logo */}
+              <button
+                type="button"
+                onClick={() => setActiveTab('monthly')}
+                className="flex items-center gap-2.5 group focus:outline-none cursor-pointer shrink-0 text-left"
+              >
+                <div className="w-9 h-9 rounded-lg overflow-hidden shadow-sm shrink-0 transition-transform duration-150 group-hover:scale-95">
+                  <img
+                    src="/icon.jpg"
+                    alt="G-Budget"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div className="flex flex-col">
+                  <span className="text-base sm:text-lg font-bold text-on-surface leading-none tracking-tight">
+                    G-Budget
+                  </span>
+                  <span className="text-[11px] sm:text-xs text-on-surface-variant leading-tight mt-0.5 hidden xs:block sm:block">
+                    Gestor Financiero
+                  </span>
+                </div>
+              </button>
 
-            {/* Acciones móviles en fila superior (< sm) */}
-            <div className="flex sm:hidden items-center gap-1.5">
+              {/* Acciones móviles rápidas (< sm) */}
+              <div className="flex sm:hidden items-center gap-1.5">
+                {isDemoUser && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                    <Sparkles className="w-2.5 h-2.5" />
+                    DEMO
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setIsDarkMode((prev) => !prev)}
+                  className="inline-flex items-center justify-center p-2 rounded-lg bg-surface-container-low text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
+                  title={isDarkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+                  aria-label={isDarkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+                >
+                  {isDarkMode ? (
+                    <Sun className="w-3.5 h-3.5 text-amber-400" />
+                  ) : (
+                    <Moon className="w-3.5 h-3.5 text-on-surface-variant" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsCategoryModalOpen(true)}
+                  className="inline-flex items-center justify-center p-2 rounded-lg bg-surface-container-low text-on-surface cursor-pointer"
+                  title="Categorías"
+                >
+                  <Tags className="w-3.5 h-3.5 text-secondary" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="inline-flex items-center justify-center p-2 rounded-lg bg-surface-container-low text-on-surface-variant hover:text-error cursor-pointer"
+                  title="Cerrar sesión"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              {/* Navegador de Mes Pill (md+) */}
+              <div className="hidden md:flex items-center bg-surface-container-low border border-outline-variant/60 rounded-full px-1 py-1 gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setSelectedMonth((m) => shiftMonth(m, -1))}
+                  className="w-7 h-7 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-lowest hover:text-on-surface transition-colors duration-150 active:scale-95 cursor-pointer"
+                  title="Mes anterior"
+                  aria-label="Mes anterior"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <div className="flex items-center gap-1.5 px-2">
+                  <Calendar className="w-3.5 h-3.5 text-secondary shrink-0" />
+                  <span className="text-sm font-semibold text-on-surface select-none min-w-[116px] text-center capitalize">
+                    {formatMonthLabel(selectedMonth)}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedMonth((m) => shiftMonth(m, 1))}
+                  className="w-7 h-7 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-lowest hover:text-on-surface transition-colors duration-150 active:scale-95 cursor-pointer"
+                  title="Mes siguiente"
+                  aria-label="Mes siguiente"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+
               {isDemoUser && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                  <Sparkles className="w-2.5 h-2.5" />
+                <span className="hidden lg:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-amber-100 text-amber-800 border border-amber-200 shrink-0">
+                  <Sparkles className="w-3 h-3" />
                   DEMO
                 </span>
               )}
+            </div>
+
+            {/* Derecha: Selector Mes compacto (< md) + Pill BCV + Nuevo Gasto + Tema + Perfil */}
+            <div className="w-full sm:w-auto flex flex-wrap sm:flex-nowrap items-center justify-between sm:justify-end gap-2 lg:gap-3">
+              {/* Selector de Mes compacto para móvil/tablet (< md) */}
+              <div className="flex md:hidden items-center bg-surface-container-low border border-outline-variant/60 rounded-full px-1 py-0.5 gap-0.5">
+                <button
+                  type="button"
+                  onClick={() => setSelectedMonth((m) => shiftMonth(m, -1))}
+                  className="w-6 h-6 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-lowest cursor-pointer"
+                  title="Mes anterior"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </button>
+                <span className="px-1.5 text-xs font-semibold text-on-surface min-w-24 text-center truncate capitalize">
+                  {formatMonthLabel(selectedMonth)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedMonth((m) => shiftMonth(m, 1))}
+                  className="w-6 h-6 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-lowest cursor-pointer"
+                  title="Mes siguiente"
+                >
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              {/* Official BCV Exchange Rate Pill (con acento esmeralda G-Budget) */}
+              <div className="flex items-center gap-1.5 sm:gap-2 bg-secondary-container/35 dark:bg-[#0c352d]/70 border border-secondary/20 dark:border-[#4edea3]/25 rounded-full px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs">
+                <span className="w-1.5 h-1.5 rounded-full bg-secondary shrink-0" />
+                {isEditingRate ? (
+                  <div className="flex flex-wrap items-center gap-1.5 font-mono">
+                    <span className="text-secondary font-bold">$:</span>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={manualUsdInput}
+                      onChange={(e) => setManualUsdInput(e.target.value)}
+                      className="w-16 sm:w-18 px-1.5 py-0.5 bg-surface-container-lowest border border-secondary/40 rounded text-xs text-on-surface focus:outline-none"
+                      autoFocus
+                    />
+                    <span className="text-secondary font-bold">€:</span>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={manualEurInput}
+                      onChange={(e) => setManualEurInput(e.target.value)}
+                      className="w-16 sm:w-18 px-1.5 py-0.5 bg-surface-container-lowest border border-secondary/40 rounded text-xs text-on-surface focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleSaveManualRate}
+                      className="p-0.5 text-secondary hover:bg-secondary/10 rounded cursor-pointer"
+                      title="Guardar tasas manuales"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingRate(false)}
+                      className="p-0.5 text-on-surface-variant hover:bg-surface-container rounded cursor-pointer"
+                      title="Cancelar"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <span className="font-mono text-on-surface font-bold font-tabular whitespace-nowrap">
+                      <span className="hidden xl:inline text-secondary">BCV: </span>
+                      $: {bcvInfo.rate > 0 ? formatBolivares(bcvInfo.rate) : '...'}
+                      <span className="text-secondary/35 mx-1.5 hidden xl:inline">|</span>
+                      <span className="hidden xl:inline">
+                        €: {bcvInfo.eurRate > 0 ? formatBolivares(bcvInfo.eurRate) : '...'}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => loadBcvRate(true)}
+                      disabled={refreshingBcv}
+                      className="w-5 h-5 rounded-full flex items-center justify-center text-secondary hover:bg-secondary/15 transition-colors duration-150 cursor-pointer"
+                      title="Sincronizar tasas oficiales ($ y €) del BCV"
+                    >
+                      <RefreshCw
+                        className={`w-3.5 h-3.5 ${refreshingBcv ? 'animate-spin' : ''}`}
+                      />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setManualUsdInput(String(bcvInfo.rate || ''));
+                        setManualEurInput(String(bcvInfo.eurRate || ''));
+                        setIsEditingRate(true);
+                      }}
+                      className="w-5 h-5 rounded-full flex items-center justify-center text-secondary hover:bg-secondary/15 transition-colors duration-150 cursor-pointer"
+                      title="Ajustar tasas manualmente"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                )}
+              </div>
+
+              {/* Botón de Acción Primaria: Nuevo Gasto */}
+              <button
+                type="button"
+                onClick={handleFocusNewExpense}
+                className="hidden sm:inline-flex items-center gap-1.5 bg-secondary hover:bg-on-secondary-container text-white text-xs lg:text-sm font-semibold px-3 lg:px-3.5 py-2 rounded-lg shadow-sm transition-all duration-150 active:scale-95 whitespace-nowrap cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Nuevo Gasto</span>
+              </button>
+
+              {/* Toggle Modo Claro / Oscuro */}
               <button
                 type="button"
                 onClick={() => setIsDarkMode((prev) => !prev)}
-                className="inline-flex items-center justify-center p-2 rounded-lg bg-surface-container-low text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
+                className="hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150 active:scale-95 cursor-pointer"
                 title={isDarkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
                 aria-label={isDarkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
               >
                 {isDarkMode ? (
-                  <Sun className="w-3.5 h-3.5 text-amber-400" />
+                  <Sun className="w-4 h-4 text-amber-400" />
                 ) : (
-                  <Moon className="w-3.5 h-3.5 text-slate-600" />
+                  <Moon className="w-4 h-4" />
                 )}
               </button>
+
+              {/* Divisor vertical */}
+              <div className="hidden sm:block h-6 w-px bg-outline-variant/50" />
+
+              {/* Perfil de Usuario (Estilo Stitch) */}
+              <div
+                className="hidden sm:flex items-center gap-2.5 pl-1 pr-2 py-1 rounded-lg hover:bg-surface-container-low transition-colors duration-150"
+                title={session.user.email}
+              >
+                <div className="w-8 h-8 rounded-full bg-primary-container text-white ring-1 ring-outline-variant/60 flex items-center justify-center text-xs font-mono font-bold shrink-0">
+                  {userInitials}
+                </div>
+                <div className="hidden lg:flex flex-col text-left">
+                  <span className="text-sm font-semibold text-on-surface leading-none max-w-28 truncate">
+                    {userDisplayName}
+                  </span>
+                  <span className="text-xs text-on-surface-variant leading-tight mt-0.5">
+                    {isDemoUser ? 'Entorno Demo' : 'Espacio Personal'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Acciones Tablet (sm..lg) */}
               <button
+                type="button"
                 onClick={() => setIsCategoryModalOpen(true)}
-                className="inline-flex items-center justify-center p-2 rounded-lg bg-surface-container-low text-xs font-semibold text-on-surface cursor-pointer"
+                className="hidden sm:inline-flex lg:hidden items-center justify-center w-9 h-9 rounded-lg bg-surface-container-low text-secondary cursor-pointer"
                 title="Categorías"
               >
-                <Tags className="w-3.5 h-3.5 text-secondary" />
+                <Tags className="w-4 h-4" />
               </button>
               <button
+                type="button"
                 onClick={handleSignOut}
-                className="inline-flex items-center justify-center p-2 rounded-lg bg-surface-container-low text-xs font-semibold text-slate-600 hover:text-error cursor-pointer"
+                className="hidden sm:inline-flex lg:hidden items-center justify-center w-9 h-9 rounded-lg bg-surface-container-low text-on-surface-variant hover:text-error cursor-pointer"
                 title="Cerrar sesión"
               >
-                <LogOut className="w-3.5 h-3.5" />
+                <LogOut className="w-4 h-4" />
               </button>
             </div>
-
-            {/* Selector de Mes estilo Stitch (visible en sm+ aquí) */}
-            <div className="hidden sm:flex items-center bg-surface-container-low p-1 rounded-xl border border-slate-200/50">
-              <button
-                onClick={() => setSelectedMonth((m) => shiftMonth(m, -1))}
-                className="p-1.5 hover:bg-surface-container-lowest rounded-lg transition-all text-slate-600 cursor-pointer"
-                title="Mes anterior"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <span className="px-2 sm:px-3 text-xs sm:text-sm font-bold text-on-surface min-w-28 sm:min-w-34 text-center">
-                {formatMonthLabel(selectedMonth)}
-              </span>
-              <button
-                onClick={() => setSelectedMonth((m) => shiftMonth(m, 1))}
-                className="p-1.5 hover:bg-surface-container-lowest rounded-lg transition-all text-slate-600 cursor-pointer"
-                title="Mes siguiente"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-
-            {isDemoUser && (
-              <span className="hidden md:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                <Sparkles className="w-3 h-3" />
-                DEMO
-              </span>
-            )}
-          </div>
-
-          {/* Derecha Desktop/Tablet + Fila 2 Móvil: Selector de Mes (< sm) + Widget de Tasas BCV + Acciones Tablet */}
-          <div className="w-full sm:w-auto flex flex-wrap items-center justify-between sm:justify-end gap-2">
-            {/* Selector de Mes compacto para móviles pequeños (< sm) */}
-            <div className="flex sm:hidden items-center bg-surface-container-low p-0.5 rounded-lg border border-slate-200/50">
-              <button
-                onClick={() => setSelectedMonth((m) => shiftMonth(m, -1))}
-                className="p-1 hover:bg-surface-container-lowest rounded-md transition-all text-slate-600 cursor-pointer"
-                title="Mes anterior"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" />
-              </button>
-              <span className="px-1.5 text-[11px] font-bold text-on-surface min-w-24 text-center truncate">
-                {formatMonthLabel(selectedMonth)}
-              </span>
-              <button
-                onClick={() => setSelectedMonth((m) => shiftMonth(m, 1))}
-                className="p-1 hover:bg-surface-container-lowest rounded-md transition-all text-slate-600 cursor-pointer"
-                title="Mes siguiente"
-              >
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            <div className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-secondary-container/35 border border-secondary/20 text-[11px] sm:text-xs">
-              <span className="font-mono font-bold text-secondary hidden md:inline">
-                BCV:
-              </span>
-              {isEditingRate ? (
-                <div className="flex flex-wrap items-center gap-1.5 font-mono">
-                  <span className="text-secondary font-bold">$:</span>
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={manualUsdInput}
-                    onChange={(e) => setManualUsdInput(e.target.value)}
-                    className="w-16 sm:w-18 px-1.5 py-0.5 bg-white border border-secondary/40 rounded text-xs text-on-surface focus:outline-none"
-                    autoFocus
-                  />
-                  <span className="text-secondary font-bold">€:</span>
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={manualEurInput}
-                    onChange={(e) => setManualEurInput(e.target.value)}
-                    className="w-16 sm:w-18 px-1.5 py-0.5 bg-white border border-secondary/40 rounded text-xs text-on-surface focus:outline-none"
-                  />
-                  <button
-                    onClick={handleSaveManualRate}
-                    className="p-0.5 text-secondary hover:bg-secondary/10 rounded cursor-pointer"
-                    title="Guardar tasas manuales"
-                  >
-                    <Check className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    onClick={() => setIsEditingRate(false)}
-                    className="p-0.5 text-slate-500 hover:bg-slate-200 rounded cursor-pointer"
-                    title="Cancelar"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <span className="font-mono font-bold text-on-surface font-tabular whitespace-nowrap">
-                    $: {bcvInfo.rate > 0 ? formatBolivares(bcvInfo.rate) : '...'}
-                  </span>
-                  <span className="text-secondary/30 hidden sm:inline">|</span>
-                  <span className="font-mono font-bold text-on-surface font-tabular hidden sm:inline whitespace-nowrap">
-                    €: {bcvInfo.eurRate > 0 ? formatBolivares(bcvInfo.eurRate) : '...'}
-                  </span>
-                  <button
-                    onClick={() => loadBcvRate(true)}
-                    disabled={refreshingBcv}
-                    className="p-1 text-secondary hover:bg-secondary/15 rounded-md transition-colors cursor-pointer"
-                    title="Sincronizar tasas oficiales ($ y €) del BCV"
-                  >
-                    <RefreshCw
-                      className={`w-3.5 h-3.5 ${refreshingBcv ? 'animate-spin' : ''}`}
-                    />
-                  </button>
-                  <button
-                    onClick={() => {
-                      setManualUsdInput(String(bcvInfo.rate || ''));
-                      setManualEurInput(String(bcvInfo.eurRate || ''));
-                      setIsEditingRate(true);
-                    }}
-                    className="p-1 text-secondary hover:bg-secondary/15 rounded-md transition-colors cursor-pointer"
-                    title="Ajustar tasas manualmente"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                  </button>
-                </>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setIsDarkMode((prev) => !prev)}
-              className="hidden sm:inline-flex items-center justify-center p-2 rounded-xl bg-surface-container-low hover:bg-surface-container border border-slate-200/50 text-on-surface transition-colors cursor-pointer"
-              title={isDarkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-              aria-label={isDarkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-            >
-              {isDarkMode ? (
-                <Sun className="w-4 h-4 text-amber-400" />
-              ) : (
-                <Moon className="w-4 h-4 text-slate-600" />
-              )}
-            </button>
-
-            <button
-              onClick={() => setIsCategoryModalOpen(true)}
-              className="hidden sm:inline-flex lg:hidden items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-container-low text-xs font-semibold text-on-surface cursor-pointer"
-              title="Categorías"
-            >
-              <Tags className="w-3.5 h-3.5 text-secondary" />
-            </button>
-
-            <button
-              onClick={handleSignOut}
-              className="hidden sm:inline-flex lg:hidden items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-container-low text-xs font-semibold text-slate-600 hover:text-error cursor-pointer"
-              title="Cerrar sesión"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-            </button>
           </div>
         </header>
 
