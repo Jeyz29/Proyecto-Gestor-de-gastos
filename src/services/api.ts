@@ -10,6 +10,8 @@ import type {
   MonthlyCategoryHistory,
   Subscription,
   CreateSubscriptionInput,
+  UpdateSubscriptionInput,
+  SubscriptionPricePoint,
 } from '../types/index.ts';
 import { supabase } from './supabaseClient.ts';
 
@@ -151,6 +153,17 @@ function mapExpenseRow(row: Record<string, unknown>): Expense {
 function mapSubscriptionRow(row: Record<string, unknown>): Subscription {
   const cat = (row.categories || {}) as Record<string, unknown>;
   const sub = (row.subcategories || null) as Record<string, unknown> | null;
+  const rawHistory = Array.isArray(row.subscription_price_history)
+    ? (row.subscription_price_history as Record<string, unknown>[])
+    : [];
+  const price_history: SubscriptionPricePoint[] = rawHistory
+    .map((h) => ({
+      effective_from: String(h.effective_from || '2000-01'),
+      amount: Number(h.amount) || 0,
+    }))
+    .filter((h) => h.amount > 0)
+    .sort((a, b) => a.effective_from.localeCompare(b.effective_from));
+
   return {
     id: String(row.id),
     name: String(row.name || ''),
@@ -167,6 +180,7 @@ function mapSubscriptionRow(row: Record<string, unknown>): Subscription {
     category_color: String(cat.color || '#64748B'),
     category_icon: String(cat.icon || 'tag'),
     subcategory_name: sub && sub.name ? String(sub.name) : null,
+    price_history,
   };
 }
 
@@ -463,7 +477,7 @@ export const api = {
     const { data, error } = await supabase
       .from('subscriptions')
       .select(
-        '*, categories(name, color, icon), subcategories(name)'
+        '*, categories(name, color, icon), subcategories(name), subscription_price_history(effective_from, amount)'
       )
       .order('billing_cycle', { ascending: true })
       .order('created_at', { ascending: false });
@@ -479,6 +493,7 @@ export const api = {
       typeof input.subcategory_id === 'string' && input.subcategory_id.trim() !== ''
         ? input.subcategory_id.trim()
         : null;
+    const amountUsd = Number(Number(input.amount).toFixed(2));
 
     const { data, error } = await supabase
       .from('subscriptions')
@@ -486,7 +501,7 @@ export const api = {
         name: input.name.trim(),
         category_id: input.category_id,
         subcategory_id: normalizedSubId,
-        amount: Number(Number(input.amount).toFixed(2)),
+        amount: amountUsd,
         currency: input.currency === 'EUR' ? 'EUR' : 'USD',
         billing_cycle: input.billing_cycle === 'annual' ? 'annual' : 'monthly',
         include_in_monthly: Boolean(input.include_in_monthly),
@@ -499,6 +514,106 @@ export const api = {
     if (error || !data) {
       throw new Error(error?.message || 'Error al crear la suscripción');
     }
+
+    // Guardar precio inicial en historial para preservarlo si luego cambia de precio
+    await supabase.from('subscription_price_history').upsert(
+      {
+        subscription_id: data.id,
+        amount: amountUsd,
+        effective_from: '2000-01',
+      },
+      { onConflict: 'subscription_id,effective_from' }
+    );
+
+    const mapped = mapSubscriptionRow(data as Record<string, unknown>);
+    return {
+      ...mapped,
+      price_history: [{ effective_from: '2000-01', amount: amountUsd }],
+    };
+  },
+
+  async updateSubscription(
+    id: string,
+    input: UpdateSubscriptionInput,
+    previousAmount: number
+  ): Promise<Subscription> {
+    const normalizedSubId =
+      typeof input.subcategory_id === 'string' && input.subcategory_id.trim() !== ''
+        ? input.subcategory_id.trim()
+        : null;
+    const newAmount = Number(Number(input.amount).toFixed(2));
+
+    const { error: updateErr } = await supabase
+      .from('subscriptions')
+      .update({
+        name: input.name.trim(),
+        category_id: input.category_id,
+        subcategory_id: normalizedSubId,
+        amount: newAmount,
+        currency: input.currency === 'EUR' ? 'EUR' : 'USD',
+        billing_cycle: input.billing_cycle === 'annual' ? 'annual' : 'monthly',
+        include_in_monthly: Boolean(input.include_in_monthly),
+        billing_day: Math.min(31, Math.max(1, Number(input.billing_day) || 1)),
+      })
+      .eq('id', id);
+
+    if (updateErr) {
+      throw new Error(updateErr.message || 'Error al actualizar la suscripción');
+    }
+
+    if (input.price_change_mode === 'from_month' && input.effective_from) {
+      // Asegurar que exista el precio anterior como base histórica si aún no estaba guardado
+      if (previousAmount > 0) {
+        await supabase.from('subscription_price_history').upsert(
+          {
+            subscription_id: id,
+            amount: Number(previousAmount.toFixed(2)),
+            effective_from: '2000-01',
+          },
+          { onConflict: 'subscription_id,effective_from', ignoreDuplicates: true }
+        );
+      }
+
+      const { error: histErr } = await supabase
+        .from('subscription_price_history')
+        .upsert(
+          {
+            subscription_id: id,
+            amount: newAmount,
+            effective_from: input.effective_from,
+          },
+          { onConflict: 'subscription_id,effective_from' }
+        );
+
+      if (histErr) {
+        throw new Error(
+          histErr.message || 'Error al registrar el nuevo precio en el historial'
+        );
+      }
+    } else if (input.price_change_mode === 'all_history') {
+      await supabase
+        .from('subscription_price_history')
+        .delete()
+        .eq('subscription_id', id);
+
+      await supabase.from('subscription_price_history').insert({
+        subscription_id: id,
+        amount: newAmount,
+        effective_from: '2000-01',
+      });
+    }
+
+    const { data, error } = await supabase
+      .from('subscriptions')
+      .select(
+        '*, categories(name, color, icon), subcategories(name), subscription_price_history(effective_from, amount)'
+      )
+      .eq('id', id)
+      .single();
+
+    if (error || !data) {
+      throw new Error(error?.message || 'Error al recargar la suscripción');
+    }
     return mapSubscriptionRow(data as Record<string, unknown>);
   },
 
@@ -510,7 +625,9 @@ export const api = {
       .from('subscriptions')
       .update({ include_in_monthly: Boolean(includeInMonthly) })
       .eq('id', id)
-      .select('*, categories(name, color, icon), subcategories(name)')
+      .select(
+        '*, categories(name, color, icon), subcategories(name), subscription_price_history(effective_from, amount)'
+      )
       .single();
 
     if (error || !data) {

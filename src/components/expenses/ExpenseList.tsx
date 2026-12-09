@@ -339,8 +339,8 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
               type="button"
               onClick={() => setSearchAllMonths((prev) => !prev)}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${searchAllMonths
-                  ? 'bg-secondary text-white shadow-2xs'
-                  : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container hover:text-on-surface'
+                ? 'bg-secondary text-white shadow-2xs'
+                : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container hover:text-on-surface'
                 }`}
               title="Buscar movimientos en todo tu historial de meses"
             >
@@ -483,7 +483,7 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-mono font-bold text-secondary uppercase tracking-wider">
-                      Modificando Movimiento en Ledger
+                      Modificando Movimiento
                     </span>
 
                     <div className="flex items-center gap-1 bg-surface-container-lowest p-1 rounded-lg border border-slate-200 text-xs font-mono">
@@ -496,8 +496,8 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
                           );
                         }}
                         className={`px-2 py-0.5 rounded font-bold cursor-pointer ${editCurrency === 'USD'
-                            ? 'bg-secondary text-white'
-                            : 'text-on-surface-variant hover:text-on-surface'
+                          ? 'bg-secondary text-white'
+                          : 'text-on-surface-variant hover:text-on-surface'
                           }`}
                       >
                         USD ($)
@@ -511,8 +511,8 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
                           );
                         }}
                         className={`px-2 py-0.5 rounded font-bold cursor-pointer ${editCurrency === 'EUR'
-                            ? 'bg-secondary text-white'
-                            : 'text-on-surface-variant hover:text-on-surface'
+                          ? 'bg-secondary text-white'
+                          : 'text-on-surface-variant hover:text-on-surface'
                           }`}
                       >
                         EUR (€)
@@ -526,8 +526,8 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
                           );
                         }}
                         className={`px-2 py-0.5 rounded font-bold cursor-pointer ${editCurrency === 'VES'
-                            ? 'bg-secondary text-white'
-                            : 'text-on-surface-variant hover:text-on-surface'
+                          ? 'bg-secondary text-white'
+                          : 'text-on-surface-variant hover:text-on-surface'
                           }`}
                       >
                         Bs. (BCV)
@@ -535,8 +535,8 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-6 xl:grid-cols-12 gap-3">
-                    <div className="col-span-2 sm:col-span-6 xl:col-span-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-6 gap-3">
+                    <div className="sm:col-span-4">
                       <label className="block text-[11px] font-mono uppercase text-on-surface-variant mb-1">
                         Descripción
                       </label>
@@ -549,7 +549,7 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
                       />
                     </div>
 
-                    <div className="col-span-1 sm:col-span-3 xl:col-span-2">
+                    <div className="sm:col-span-2">
                       <label className="block text-[11px] font-mono uppercase text-on-surface-variant mb-1">
                         Monto ({editCurrency === 'USD' ? '$' : editCurrency === 'EUR' ? '€' : 'Bs.'})
                       </label>
@@ -564,7 +564,7 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
                       />
                     </div>
 
-                    <div className="col-span-1 sm:col-span-2 xl:col-span-2">
+                    <div className="sm:col-span-2">
                       <label className="block text-[11px] font-mono uppercase text-on-surface-variant mb-1">
                         Categoría
                       </label>
@@ -584,7 +584,7 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
                       </select>
                     </div>
 
-                    <div className="col-span-1 sm:col-span-2 xl:col-span-2">
+                    <div className="sm:col-span-2">
                       <label className="block text-[11px] font-mono uppercase text-on-surface-variant mb-1">
                         Subcategoría
                       </label>
@@ -602,7 +602,7 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
                       </select>
                     </div>
 
-                    <div className="col-span-1 sm:col-span-3 xl:col-span-2">
+                    <div className="sm:col-span-2">
                       <label className="block text-[11px] font-mono uppercase text-on-surface-variant mb-1">
                         Fecha
                       </label>
@@ -611,27 +611,8 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
                         value={editDate}
                         onChange={(e) => handleDateChange(e.target.value)}
                         required
-                        className="w-full px-2.5 py-1.5 bg-surface-container-lowest rounded-lg border border-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-secondary/20"
+                        className="w-full min-w-[145px] px-2.5 py-1.5 bg-surface-container-lowest rounded-lg border border-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-secondary/20"
                       />
-                    </div>
-
-                    <div className="col-span-2 sm:col-span-2 xl:col-span-1 flex items-end justify-end gap-1.5">
-                      <button
-                        type="submit"
-                        disabled={saving || loadingRate}
-                        className="p-2 bg-secondary hover:bg-on-secondary-container disabled:opacity-50 text-white rounded-lg transition-colors cursor-pointer"
-                        title="Guardar cambios"
-                      >
-                        <Check className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={cancelEditing}
-                        className="p-2 bg-surface-container-lowest hover:bg-slate-100 text-on-surface-variant border border-slate-200 rounded-lg transition-colors cursor-pointer"
-                        title="Cancelar"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
                     </div>
                   </div>
 
@@ -661,6 +642,25 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
                         {activeEurRate > 0 ? ` · €: Bs. ${activeEurRate.toFixed(4)}` : ''}
                       </span>
                     </div>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={cancelEditing}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface-container-lowest hover:bg-slate-100 text-on-surface-variant border border-slate-200 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={saving || loadingRate}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-secondary hover:bg-on-secondary-container disabled:opacity-50 text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      {saving ? 'Guardando...' : 'Guardar cambios'}
+                    </button>
                   </div>
 
                   {error && (
@@ -728,8 +728,8 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
                     {hasExchangeDiff && (
                       <span
                         className={`text-[10px] font-mono px-1.5 py-0.2 rounded font-semibold ${itemExchangeDiffUsd > 0
-                            ? 'bg-secondary-container/40 text-on-secondary-container'
-                            : 'bg-error-container/60 text-error'
+                          ? 'bg-secondary-container/40 text-on-secondary-container'
+                          : 'bg-error-container/60 text-error'
                           }`}
                         title="Valor actual en USD de esos Bolívares a la tasa BCV de hoy"
                       >

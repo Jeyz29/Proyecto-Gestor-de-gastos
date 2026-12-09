@@ -39,6 +39,8 @@ import {
   formatCurrency,
   formatEuros,
   formatBolivares,
+  getSubscriptionAmountForMonth,
+  getSubscriptionMonthlyShareForMonth,
 } from '../../utils/formatters.ts';
 
 interface AnnualSummaryViewProps {
@@ -102,35 +104,25 @@ export const AnnualSummaryView: React.FC<AnnualSummaryViewProps> = ({
     [history, yearPrefix]
   );
 
-  // Impacto anual de las suscripciones
-  const subscriptionsAnnualData = useMemo(() => {
-    let monthlySubsTotalPerMonth = 0;
+  // Impacto anual de las suscripciones separadas (no incluidas mes a mes)
+  const separatedAnnualSubsTotal = useMemo(() => {
+    const yearEndKey = `${selectedYear}-12`;
     let annualSubsTotal = 0;
 
     for (const sub of subscriptions) {
+      if (sub.include_in_monthly === 1) continue;
+      const amt = getSubscriptionAmountForMonth(sub, yearEndKey);
       if (sub.billing_cycle === 'monthly') {
-        if (sub.include_in_monthly === 1) {
-          monthlySubsTotalPerMonth += sub.amount;
-        } else {
-          annualSubsTotal += sub.amount * 12;
-        }
+        annualSubsTotal += amt * 12;
       } else {
-        if (sub.include_in_monthly === 1) {
-          monthlySubsTotalPerMonth += sub.amount / 12;
-        } else {
-          annualSubsTotal += sub.amount;
-        }
+        annualSubsTotal += amt;
       }
     }
 
-    return {
-      monthlySubsTotalPerMonth,
-      annualSubsTotal,
-      totalAnnualSubs: monthlySubsTotalPerMonth * 12 + annualSubsTotal,
-    };
-  }, [subscriptions]);
+    return annualSubsTotal;
+  }, [subscriptions, selectedYear]);
 
-  // Datos de los 12 meses del año (Ene - Dic)
+  // Datos de los 12 meses del año (Ene - Dic), usando el precio histórico vigente en cada mes
   const monthlyChartData = useMemo(() => {
     const months = Array.from({ length: 12 }, (_, idx) => {
       const mNum = String(idx + 1).padStart(2, '0');
@@ -160,18 +152,25 @@ export const AnnualSummaryView: React.FC<AnnualSummaryViewProps> = ({
     for (const m of months) {
       const subsToAdd =
         includeSubscriptions && m.punctualUsd > 0
-          ? subscriptionsAnnualData.monthlySubsTotalPerMonth
+          ? subscriptions.reduce((sum, sub) => {
+              if (sub.include_in_monthly !== 1) return sum;
+              return sum + getSubscriptionMonthlyShareForMonth(sub, m.monthKey);
+            }, 0)
           : 0;
       m.subscriptionsUsd = Number(subsToAdd.toFixed(2));
       m.totalUsd = Number((m.punctualUsd + subsToAdd).toFixed(2));
     }
 
     return months;
-  }, [yearHistory, selectedYear, includeSubscriptions, subscriptionsAnnualData]);
+  }, [yearHistory, selectedYear, includeSubscriptions, subscriptions]);
 
   // Totales y KPIs del año
   const annualKpis = useMemo(() => {
     const totalPunctualUsd = monthlyChartData.reduce((s, m) => s + m.punctualUsd, 0);
+    const totalMonthlySubsUsd = monthlyChartData.reduce(
+      (s, m) => s + m.subscriptionsUsd,
+      0
+    );
     const totalHistoricalVes = monthlyChartData.reduce(
       (s, m) => s + m.historicalVes,
       0
@@ -183,10 +182,7 @@ export const AnnualSummaryView: React.FC<AnnualSummaryViewProps> = ({
 
     const totalWithSubsUsd =
       totalPunctualUsd +
-      (includeSubscriptions
-        ? activeMonthsCount * subscriptionsAnnualData.monthlySubsTotalPerMonth +
-          subscriptionsAnnualData.annualSubsTotal
-        : 0);
+      (includeSubscriptions ? totalMonthlySubsUsd + separatedAnnualSubsTotal : 0);
 
     const averageMonthlyUsd =
       activeMonthsCount > 0 ? totalWithSubsUsd / activeMonthsCount : 0;
@@ -241,7 +237,7 @@ export const AnnualSummaryView: React.FC<AnnualSummaryViewProps> = ({
   }, [
     monthlyChartData,
     includeSubscriptions,
-    subscriptionsAnnualData,
+    separatedAnnualSubsTotal,
     currentBcvRate,
   ]);
 

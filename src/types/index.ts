@@ -106,12 +106,17 @@ export interface MonthlyCategoryHistory {
   expense_count: number;
 }
 
+export interface SubscriptionPricePoint {
+  effective_from: string; // YYYY-MM
+  amount: number;         // Monto base en USD ($)
+}
+
 export interface Subscription {
   id: string;
   name: string;
   category_id: string;
   subcategory_id: string | null;
-  amount: number;        // Monto base en USD ($)
+  amount: number;        // Monto actual base en USD ($)
   currency: 'USD' | 'EUR';
   billing_cycle: 'monthly' | 'annual';
   include_in_monthly: number; // 1 = incluido en el gasto mensual, 0 = separado para gasto anual
@@ -122,6 +127,7 @@ export interface Subscription {
   category_color: string;
   category_icon: string;
   subcategory_name: string | null;
+  price_history?: SubscriptionPricePoint[];
 }
 
 export interface CreateSubscriptionInput {
@@ -133,4 +139,9 @@ export interface CreateSubscriptionInput {
   billing_cycle: 'monthly' | 'annual';
   include_in_monthly: boolean;
   billing_day: number;
+}
+
+export interface UpdateSubscriptionInput extends CreateSubscriptionInput {
+  price_change_mode?: 'from_month' | 'all_history';
+  effective_from?: string; // YYYY-MM
 }

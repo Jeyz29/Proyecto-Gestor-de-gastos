@@ -10,28 +10,37 @@ import {
   Layers,
   ArrowUpDown,
   Info,
+  Edit3,
+  Check,
+  X,
+  History,
 } from 'lucide-react';
 import type {
   Category,
   Subcategory,
   Subscription,
   CreateSubscriptionInput,
+  UpdateSubscriptionInput,
 } from '../../types/index.ts';
 import {
   formatCurrency,
   formatEuros,
   formatBolivares,
+  formatMonthLabel,
+  getCurrentYearMonth,
 } from '../../utils/formatters.ts';
 
 interface SubscriptionsViewProps {
   categories: Category[];
   subcategories: Subcategory[];
   subscriptions: Subscription[];
+  selectedMonth: string;
   currentBcvRate: number;
   currentBcvEurRate: number;
   includeAnnualInMonthlyGlobal: boolean;
   onToggleGlobalAnnualInMonthly: () => void;
   onCreateSubscription: (data: CreateSubscriptionInput) => Promise<void>;
+  onUpdateSubscription: (id: string, data: UpdateSubscriptionInput) => Promise<void>;
   onToggleSubscriptionMonthly: (id: string, includeInMonthly: boolean) => Promise<void>;
   onDeleteSubscription: (id: string) => Promise<void>;
   onOpenCategories: () => void;
@@ -41,15 +50,18 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
   categories,
   subcategories,
   subscriptions,
+  selectedMonth,
   currentBcvRate,
   currentBcvEurRate,
   includeAnnualInMonthlyGlobal,
   onToggleGlobalAnnualInMonthly,
   onCreateSubscription,
+  onUpdateSubscription,
   onToggleSubscriptionMonthly,
   onDeleteSubscription,
   onOpenCategories,
 }) => {
+  // Estado formulario creación
   const [name, setName] = useState('');
   const [rawAmount, setRawAmount] = useState('');
   const [inputCurrency, setInputCurrency] = useState<'USD' | 'EUR' | 'VES'>('USD');
@@ -61,6 +73,25 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Estado edición en línea de suscripciones
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editRawAmount, setEditRawAmount] = useState('');
+  const [editCurrency, setEditCurrency] = useState<'USD' | 'EUR' | 'VES'>('USD');
+  const [editCycle, setEditCycle] = useState<'monthly' | 'annual'>('monthly');
+  const [editIncludeMonthly, setEditIncludeMonthly] = useState<boolean>(true);
+  const [editBillingDay, setEditBillingDay] = useState<string>('1');
+  const [editCategoryId, setEditCategoryId] = useState<string>('');
+  const [editSubcategoryId, setEditSubcategoryId] = useState<string>('');
+  const [priceChangeMode, setPriceChangeMode] = useState<'from_month' | 'all_history'>(
+    'from_month'
+  );
+  const [effectiveFromMonth, setEffectiveFromMonth] = useState<string>(
+    selectedMonth || getCurrentYearMonth()
+  );
+  const [editSaving, setEditSaving] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+
   useEffect(() => {
     if (!categoryId && categories.length > 0) {
       setCategoryId(categories[0].id);
@@ -70,6 +101,11 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
   const availableSubcategories = useMemo(
     () => subcategories.filter((s) => s.category_id === categoryId),
     [subcategories, categoryId]
+  );
+
+  const editAvailableSubcategories = useMemo(
+    () => subcategories.filter((s) => s.category_id === editCategoryId),
+    [subcategories, editCategoryId]
   );
 
   useEffect(() => {
@@ -84,20 +120,19 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
     }
   }, [billingCycle, includeAnnualInMonthlyGlobal]);
 
-  const parsedValue = parseFloat(rawAmount);
-  const hasValidAmount = !isNaN(parsedValue) && parsedValue > 0;
-
-  let calculatedUsd = 0;
-  if (hasValidAmount) {
-    if (inputCurrency === 'USD') {
-      calculatedUsd = parsedValue;
-    } else if (inputCurrency === 'EUR') {
-      const ves = currentBcvEurRate > 0 ? parsedValue * currentBcvEurRate : 0;
-      calculatedUsd = currentBcvRate > 0 ? ves / currentBcvRate : parsedValue;
-    } else {
-      calculatedUsd = currentBcvRate > 0 ? parsedValue / currentBcvRate : 0;
+  const convertToUsd = (raw: string, curr: 'USD' | 'EUR' | 'VES'): number => {
+    const val = parseFloat(raw);
+    if (isNaN(val) || val <= 0) return 0;
+    if (curr === 'USD') return val;
+    if (curr === 'EUR') {
+      const ves = currentBcvEurRate > 0 ? val * currentBcvEurRate : 0;
+      return currentBcvRate > 0 ? ves / currentBcvRate : val;
     }
-  }
+    return currentBcvRate > 0 ? val / currentBcvRate : 0;
+  };
+
+  const calculatedUsd = convertToUsd(rawAmount, inputCurrency);
+  const hasValidAmount = calculatedUsd > 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -129,6 +164,69 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
       setError(err instanceof Error ? err.message : 'Error al crear suscripción');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const startEditing = (sub: Subscription) => {
+    setEditingId(sub.id);
+    setEditName(sub.name);
+    setEditCurrency('USD');
+    setEditRawAmount(sub.amount.toFixed(2));
+    setEditCycle(sub.billing_cycle);
+    setEditIncludeMonthly(sub.include_in_monthly === 1);
+    setEditBillingDay(String(sub.billing_day));
+    setEditCategoryId(sub.category_id);
+    setEditSubcategoryId(sub.subcategory_id || '');
+    setPriceChangeMode('from_month');
+    setEffectiveFromMonth(selectedMonth || getCurrentYearMonth());
+    setEditError(null);
+  };
+
+  const cancelEditing = () => {
+    setEditingId(null);
+    setEditError(null);
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent, sub: Subscription) => {
+    e.preventDefault();
+    setEditError(null);
+
+    const newUsd = convertToUsd(editRawAmount, editCurrency);
+    if (!editName.trim() || newUsd <= 0 || !editCategoryId) {
+      setEditError('Completa el nombre, monto válido y categoría.');
+      return;
+    }
+    if (editCurrency !== 'USD' && currentBcvRate <= 0) {
+      setEditError('No hay tasa BCV disponible para convertir a USD.');
+      return;
+    }
+
+    const amountChanged = Math.abs(newUsd - sub.amount) >= 0.005;
+
+    setEditSaving(true);
+    try {
+      await onUpdateSubscription(sub.id, {
+        name: editName.trim(),
+        category_id: editCategoryId,
+        subcategory_id: editSubcategoryId || null,
+        amount: Number(newUsd.toFixed(2)),
+        currency: 'USD',
+        billing_cycle: editCycle,
+        include_in_monthly: editIncludeMonthly,
+        billing_day: Math.min(31, Math.max(1, parseInt(editBillingDay, 10) || 1)),
+        price_change_mode: amountChanged ? priceChangeMode : undefined,
+        effective_from:
+          amountChanged && priceChangeMode === 'from_month'
+            ? effectiveFromMonth
+            : undefined,
+      });
+      setEditingId(null);
+    } catch (err) {
+      setEditError(
+        err instanceof Error ? err.message : 'Error al modificar la suscripción'
+      );
+    } finally {
+      setEditSaving(false);
     }
   };
 
@@ -177,7 +275,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
 
   return (
     <div className="space-y-6 pb-8">
-      {/* 1. Cabecera de Página (Estilo Stitch Gestión de Suscripciones) */}
+      {/* 1. Cabecera de Página */}
       <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3.5">
           <div className="w-12 h-12 rounded-2xl bg-primary-container border border-slate-800 flex items-center justify-center text-secondary-fixed shrink-0 shadow-xs">
@@ -188,7 +286,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
               Gestión de Suscripciones y Pagos Recurrentes
             </h1>
             <p className="text-xs sm:text-sm text-on-surface-variant mt-0.5">
-              Control de compromisos periódicos, periodicidad de facturación e impacto en el gasto mensual vs. anual.
+              Control de compromisos periódicos, periodicidad de facturación e historial de cambios de precio.
             </p>
           </div>
         </div>
@@ -203,7 +301,6 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
 
       {/* 2. Tarjetas KPI de Resumen (3 Columnas) */}
       <section className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        {/* KPI Card 1: Sumado al Gasto Mensual (Hero Oscuro) */}
         <div className="bg-primary-container text-on-primary rounded-2xl p-6 shadow-md flex flex-col justify-between relative overflow-hidden transition-transform hover:-translate-y-0.5 duration-200 border border-slate-800">
           <div>
             <div className="flex items-center justify-between mb-4">
@@ -240,7 +337,6 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
           </div>
         </div>
 
-        {/* KPI Card 2: Separado en Gasto Anual */}
         <div className="bg-surface-container-lowest border border-slate-200/80 rounded-2xl p-6 shadow-xs flex flex-col justify-between transition-transform hover:-translate-y-0.5 duration-200">
           <div>
             <div className="flex items-center justify-between mb-4">
@@ -271,7 +367,6 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
           </div>
         </div>
 
-        {/* KPI Card 3: Costo Total Anualizado + Toggle Global */}
         <div className="bg-surface-container-lowest border border-slate-200/80 rounded-2xl p-6 shadow-xs flex flex-col justify-between transition-transform hover:-translate-y-0.5 duration-200">
           <div>
             <div className="flex items-center justify-between mb-4">
@@ -329,7 +424,6 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
             </h2>
           </div>
 
-          {/* Selector de Moneda */}
           <div className="w-full sm:w-auto inline-flex p-1 bg-surface-container-low rounded-xl gap-1 font-mono text-xs font-semibold">
             {([
               { id: 'USD', label: 'USD ($)' },
@@ -357,7 +451,6 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-6 xl:grid-cols-12 gap-4">
-            {/* Servicio / Suscripción */}
             <div className="sm:col-span-6 xl:col-span-4">
               <label
                 htmlFor="subscription-name"
@@ -376,7 +469,6 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
               />
             </div>
 
-            {/* Monto */}
             <div className="sm:col-span-3 xl:col-span-2">
               <label
                 htmlFor="subscription-amount"
@@ -397,7 +489,6 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
               />
             </div>
 
-            {/* Ciclo de Cobro */}
             <div className="sm:col-span-3 xl:col-span-2">
               <label
                 htmlFor="subscription-cycle"
@@ -416,7 +507,6 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
               </select>
             </div>
 
-            {/* Categoría */}
             <div className="sm:col-span-2 xl:col-span-2">
               <div className="flex items-center justify-between mb-1.5">
                 <label
@@ -447,7 +537,6 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
               </select>
             </div>
 
-            {/* Subcategoría */}
             <div className="sm:col-span-2 xl:col-span-1">
               <label
                 htmlFor="subscription-subcategory"
@@ -470,7 +559,6 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
               </select>
             </div>
 
-            {/* Día de cobro */}
             <div className="sm:col-span-2 xl:col-span-1">
               <label
                 htmlFor="subscription-day"
@@ -490,7 +578,6 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
             </div>
           </div>
 
-          {/* Fila Inferior: Modo + Botón Guardar */}
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pt-3 border-t border-slate-100">
             <button
               type="button"
@@ -537,7 +624,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
         )}
       </section>
 
-      {/* 4. Listado de Suscripciones Activas */}
+      {/* 4. Listado de Suscripciones Activas con Edición e Historial de Precios */}
       <section className="bg-surface-container-lowest border border-slate-200/80 rounded-2xl shadow-xs overflow-hidden">
         <div className="p-6 border-b border-slate-100">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -549,7 +636,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
             </span>
           </div>
           <p className="text-xs text-on-surface-variant mt-1">
-            Usa el botón de cada suscripción para elegir si se suma al gasto mensual o queda separada en el gasto anual
+            Puedes editar cualquier suscripción y actualizar su precio a partir de un mes sin alterar lo gastado en meses anteriores
           </p>
         </div>
 
@@ -560,16 +647,305 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
         ) : (
           <div className="divide-y divide-slate-100">
             {subscriptions.map((sub) => {
+              const isEditing = editingId === sub.id;
+
+              if (isEditing) {
+                const editPreviewUsd = convertToUsd(editRawAmount, editCurrency);
+                const amountChanged =
+                  editPreviewUsd > 0 && Math.abs(editPreviewUsd - sub.amount) >= 0.005;
+
+                return (
+                  <form
+                    key={sub.id}
+                    onSubmit={(e) => handleSaveEdit(e, sub)}
+                    className="p-5 sm:p-6 bg-surface-container-low/60 space-y-4 transition-all"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-mono font-bold text-secondary uppercase tracking-wider">
+                        Modificando Suscripción
+                      </span>
+
+                      <div className="flex items-center gap-1 bg-surface-container-lowest p-1 rounded-lg border border-slate-200 text-xs font-mono">
+                        {(['USD', 'EUR', 'VES'] as const).map((curr) => (
+                          <button
+                            key={curr}
+                            type="button"
+                            onClick={() => {
+                              const usdNow =
+                                editPreviewUsd > 0 ? editPreviewUsd : sub.amount;
+                              setEditCurrency(curr);
+                              if (curr === 'USD') {
+                                setEditRawAmount(usdNow.toFixed(2));
+                              } else if (curr === 'EUR') {
+                                const eVal = toEur(usdNow);
+                                setEditRawAmount(eVal > 0 ? eVal.toFixed(2) : '');
+                              } else {
+                                const vVal = toVes(usdNow);
+                                setEditRawAmount(vVal > 0 ? vVal.toFixed(2) : '');
+                              }
+                            }}
+                            className={`px-2 py-0.5 rounded font-bold cursor-pointer ${
+                              editCurrency === curr
+                                ? 'bg-secondary text-white'
+                                : 'text-on-surface-variant hover:text-on-surface'
+                            }`}
+                          >
+                            {curr === 'USD' ? 'USD ($)' : curr === 'EUR' ? 'EUR (€)' : 'Bs.'}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-6 gap-3">
+                      <div className="sm:col-span-3">
+                        <label className="block text-[11px] font-mono uppercase text-on-surface-variant mb-1">
+                          Servicio / Suscripción
+                        </label>
+                        <input
+                          type="text"
+                          value={editName}
+                          onChange={(e) => setEditName(e.target.value)}
+                          required
+                          className="w-full px-3 py-1.5 bg-surface-container-lowest rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-secondary/20"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <label className="block text-[11px] font-mono uppercase text-on-surface-variant mb-1">
+                          Monto ({editCurrency === 'USD' ? '$' : editCurrency === 'EUR' ? '€' : 'Bs.'})
+                        </label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0.01"
+                          value={editRawAmount}
+                          onChange={(e) => setEditRawAmount(e.target.value)}
+                          required
+                          className="w-full px-3 py-1.5 bg-surface-container-lowest rounded-lg border border-slate-200 text-sm font-mono font-semibold focus:outline-none focus:ring-2 focus:ring-secondary/20"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-1">
+                        <label className="block text-[11px] font-mono uppercase text-on-surface-variant mb-1">
+                          Día
+                        </label>
+                        <input
+                          type="number"
+                          min="1"
+                          max="31"
+                          value={editBillingDay}
+                          onChange={(e) => setEditBillingDay(e.target.value)}
+                          required
+                          className="w-full px-2.5 py-1.5 bg-surface-container-lowest rounded-lg border border-slate-200 text-sm font-mono text-center focus:outline-none focus:ring-2 focus:ring-secondary/20"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <label className="block text-[11px] font-mono uppercase text-on-surface-variant mb-1">
+                          Ciclo
+                        </label>
+                        <select
+                          value={editCycle}
+                          onChange={(e) =>
+                            setEditCycle(e.target.value as 'monthly' | 'annual')
+                          }
+                          className="w-full px-2.5 py-1.5 bg-surface-container-lowest rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-secondary/20"
+                        >
+                          <option value="monthly">Mensual</option>
+                          <option value="annual">Anual</option>
+                        </select>
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <label className="block text-[11px] font-mono uppercase text-on-surface-variant mb-1">
+                          Categoría
+                        </label>
+                        <select
+                          value={editCategoryId}
+                          onChange={(e) => {
+                            setEditCategoryId(e.target.value);
+                            setEditSubcategoryId('');
+                          }}
+                          className="w-full px-2.5 py-1.5 bg-surface-container-lowest rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-secondary/20"
+                        >
+                          {categories.map((cat) => (
+                            <option key={cat.id} value={cat.id}>
+                              {cat.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <label className="block text-[11px] font-mono uppercase text-on-surface-variant mb-1">
+                          Subcategoría
+                        </label>
+                        <select
+                          value={editSubcategoryId}
+                          onChange={(e) => setEditSubcategoryId(e.target.value)}
+                          className="w-full px-2.5 py-1.5 bg-surface-container-lowest rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-secondary/20"
+                        >
+                          <option value="">General</option>
+                          {editAvailableSubcategories.map((subItem) => (
+                            <option key={subItem.id} value={subItem.id}>
+                              {subItem.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* Selector de vigencia del cambio de precio */}
+                    {amountChanged && (
+                      <div className="p-3.5 rounded-xl bg-surface-container-lowest border border-secondary/30 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-on-surface">
+                            <History className="w-4 h-4 text-secondary" />
+                            Detectado cambio de monto ({formatCurrency(sub.amount)} →{' '}
+                            {formatCurrency(editPreviewUsd)})
+                          </span>
+                          <span className="font-mono text-[11px] text-secondary font-semibold">
+                            Protección de historial
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <label
+                            className={`flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer transition-all ${
+                              priceChangeMode === 'from_month'
+                                ? 'bg-secondary-container/25 border-secondary'
+                                : 'bg-surface-container-low/50 border-slate-200 hover:bg-surface-container-low'
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name={`price-mode-${sub.id}`}
+                              checked={priceChangeMode === 'from_month'}
+                              onChange={() => setPriceChangeMode('from_month')}
+                              className="mt-0.5 accent-secondary"
+                            />
+                            <div className="min-w-0 flex-1 space-y-1.5">
+                              <span className="block text-xs font-bold text-on-surface">
+                                Solo a partir de un mes (Recomendado)
+                              </span>
+                              <span className="block text-[11px] text-on-surface-variant leading-snug">
+                                Conserva {formatCurrency(sub.amount)} en meses anteriores y aplica{' '}
+                                {formatCurrency(editPreviewUsd)} desde el mes elegido.
+                              </span>
+                              {priceChangeMode === 'from_month' && (
+                                <div className="pt-1 flex items-center gap-2">
+                                  <span className="font-mono text-[11px] text-on-surface-variant">
+                                    Vigente desde:
+                                  </span>
+                                  <input
+                                    type="month"
+                                    value={effectiveFromMonth}
+                                    onChange={(e) => setEffectiveFromMonth(e.target.value)}
+                                    required
+                                    className="px-2 py-1 rounded-md border border-slate-200 bg-white font-mono text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary/20"
+                                  />
+                                </div>
+                              )}
+                            </div>
+                          </label>
+
+                          <label
+                            className={`flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer transition-all ${
+                              priceChangeMode === 'all_history'
+                                ? 'bg-amber-50/80 border-amber-400'
+                                : 'bg-surface-container-low/50 border-slate-200 hover:bg-surface-container-low'
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name={`price-mode-${sub.id}`}
+                              checked={priceChangeMode === 'all_history'}
+                              onChange={() => setPriceChangeMode('all_history')}
+                              className="mt-0.5 accent-amber-600"
+                            />
+                            <div className="min-w-0">
+                              <span className="block text-xs font-bold text-on-surface">
+                                Aplicar a todo el historial
+                              </span>
+                              <span className="block text-[11px] text-on-surface-variant leading-snug mt-0.5">
+                                Úsalo solo si estás corrigiendo un error de carga inicial (reemplaza meses anteriores).
+                              </span>
+                            </div>
+                          </label>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200/70">
+                      <button
+                        type="button"
+                        onClick={() => setEditIncludeMonthly((v) => !v)}
+                        className={`inline-flex items-center gap-2 font-semibold text-xs px-3 py-1.5 rounded-lg border transition-colors cursor-pointer ${
+                          editIncludeMonthly
+                            ? 'bg-secondary-container/35 border-secondary/25 text-on-secondary-container'
+                            : 'bg-amber-50 border-amber-200/80 text-amber-800'
+                        }`}
+                      >
+                        {editIncludeMonthly ? (
+                          <>
+                            <ToggleRight className="w-4 h-4 text-secondary" />
+                            <span>En Gasto Mensual</span>
+                          </>
+                        ) : (
+                          <>
+                            <ToggleLeft className="w-4 h-4 text-amber-600" />
+                            <span>Solo en Gasto Anual</span>
+                          </>
+                        )}
+                      </button>
+
+                      <div className="flex items-center gap-2 ml-auto">
+                        <button
+                          type="button"
+                          onClick={cancelEditing}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface-container-lowest hover:bg-slate-100 text-on-surface-variant border border-slate-200 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                          Cancelar
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={editSaving}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-secondary hover:bg-on-secondary-container disabled:opacity-50 text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          {editSaving ? 'Guardando...' : 'Guardar cambios'}
+                        </button>
+                      </div>
+                    </div>
+
+                    {editError && (
+                      <p className="text-xs text-on-error-container bg-error-container/60 px-3 py-1.5 rounded-lg">
+                        {editError}
+                      </p>
+                    )}
+                  </form>
+                );
+              }
+
               const isIncluded = sub.include_in_monthly === 1;
               const isAnnual = sub.billing_cycle === 'annual';
               const monthlyEquivalentUsd = isAnnual ? sub.amount / 12 : sub.amount;
+              const pricePoints = (sub.price_history || []).filter(
+                (p) => p.effective_from > '2000-01'
+              );
+              const latestChange =
+                pricePoints.length > 0 ? pricePoints[pricePoints.length - 1] : null;
+              const initialPoint = (sub.price_history || []).find(
+                (p) => p.effective_from === '2000-01'
+              );
 
               return (
                 <div
                   key={sub.id}
                   className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-surface-container-low/50 transition-colors"
                 >
-                  {/* Izquierda: Pill Periodicidad + Nombre + Categoría */}
+                  {/* Izquierda: Pill Periodicidad + Nombre + Categoría + Historial de precios */}
                   <div className="flex items-center gap-4 min-w-0">
                     <span
                       className={`inline-flex items-center justify-center px-3 py-1 rounded-xl font-mono text-xs font-bold border min-w-[78px] shrink-0 ${
@@ -611,12 +987,24 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                             </>
                           )}
                         </span>
+
+                        {latestChange && initialPoint && (
+                          <span
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant font-mono text-[10px] font-medium"
+                            title="Historial de cambios de precio registrado"
+                          >
+                            <History className="w-3 h-3 text-secondary" />
+                            Antes {formatCurrency(initialPoint.amount)} →{' '}
+                            {formatCurrency(latestChange.amount)} desde{' '}
+                            {formatMonthLabel(latestChange.effective_from)}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
 
-                  {/* Derecha: Botón Toggle + Monto Tabular + Eliminar */}
-                  <div className="flex items-center justify-between md:justify-end gap-4 sm:gap-6">
+                  {/* Derecha: Botón Toggle + Monto Tabular + Editar + Eliminar */}
+                  <div className="flex items-center justify-between md:justify-end gap-3 sm:gap-5">
                     <button
                       type="button"
                       onClick={() => onToggleSubscriptionMonthly(sub.id, !isIncluded)}
@@ -657,14 +1045,24 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => onDeleteSubscription(sub.id)}
-                      className="p-2 text-slate-300 hover:text-error hover:bg-error-container/40 rounded-xl transition-colors cursor-pointer shrink-0"
-                      title="Eliminar Suscripción"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => startEditing(sub)}
+                        className="p-2 text-slate-400 hover:text-secondary hover:bg-secondary/10 rounded-xl transition-colors cursor-pointer"
+                        title="Modificar suscripción o actualizar precio"
+                      >
+                        <Edit3 className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteSubscription(sub.id)}
+                        className="p-2 text-slate-300 hover:text-error hover:bg-error-container/40 rounded-xl transition-colors cursor-pointer"
+                        title="Eliminar Suscripción"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
@@ -672,12 +1070,12 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
           </div>
         )}
 
-        {/* Pie informativo de la tarjeta */}
+        {/* Pie informativo */}
         <div className="p-4 bg-surface-container-low/50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-on-surface-variant">
           <div className="flex items-center gap-2">
             <Info className="w-4 h-4 text-secondary shrink-0" />
             <span>
-              Las suscripciones activas en gasto mensual se reflejan automáticamente en tu resumen del mes y balance anual.
+              Al subir o bajar el precio de una suscripción a partir de un mes, los meses anteriores conservan el monto exacto que pagaste.
             </span>
           </div>
           <span className="font-mono text-xs font-semibold text-on-surface">

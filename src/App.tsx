@@ -33,6 +33,7 @@ import type {
   CreateSubcategoryInput,
   CreateExpenseInput,
   CreateSubscriptionInput,
+  UpdateSubscriptionInput,
   CategoryBreakdown,
   SubcategoryBreakdownItem,
   MonthlyCategoryHistory,
@@ -43,6 +44,8 @@ import {
   formatBolivares,
   getCurrentYearMonth,
   shiftMonth,
+  getSubscriptionAmountForMonth,
+  getSubscriptionMonthlyShareForMonth,
 } from './utils/formatters.ts';
 import { MonthlySummary } from './components/expenses/MonthlySummary.tsx';
 import { ExpenseForm } from './components/expenses/ExpenseForm.tsx';
@@ -246,6 +249,16 @@ export const App: React.FC = () => {
     setSubscriptions((prev) => [created, ...prev]);
   };
 
+  const handleUpdateSubscription = async (
+    id: string,
+    input: UpdateSubscriptionInput
+  ) => {
+    const existing = subscriptions.find((s) => s.id === id);
+    const previousAmount = existing ? existing.amount : input.amount;
+    const updated = await api.updateSubscription(id, input, previousAmount);
+    setSubscriptions((prev) => prev.map((s) => (s.id === id ? updated : s)));
+  };
+
   const handleToggleSubscriptionMonthly = async (
     id: string,
     includeInMonthly: boolean
@@ -341,24 +354,22 @@ export const App: React.FC = () => {
     await loadAnalytics();
   };
 
-  // Cálculos de Suscripciones incluidas vs separadas en gasto anual
+  // Cálculos de Suscripciones incluidas vs separadas en gasto anual (respetando precio histórico por mes)
   const subscriptionsMonthlyUsd = useMemo(() => {
     return subscriptions.reduce((sum, sub) => {
       if (sub.include_in_monthly !== 1) return sum;
-      const monthlyShare =
-        sub.billing_cycle === 'annual' ? sub.amount / 12 : sub.amount;
-      return sum + monthlyShare;
+      return sum + getSubscriptionMonthlyShareForMonth(sub, selectedMonth);
     }, 0);
-  }, [subscriptions]);
+  }, [subscriptions, selectedMonth]);
 
   const separatedAnnualUsd = useMemo(() => {
     return subscriptions.reduce((sum, sub) => {
       if (sub.include_in_monthly === 1) return sum;
-      const annualShare =
-        sub.billing_cycle === 'annual' ? sub.amount : sub.amount * 12;
+      const amt = getSubscriptionAmountForMonth(sub, selectedMonth);
+      const annualShare = sub.billing_cycle === 'annual' ? amt : amt * 12;
       return sum + annualShare;
     }, 0);
-  }, [subscriptions]);
+  }, [subscriptions, selectedMonth]);
 
   const baseExpensesUsd = useMemo(
     () => expenses.reduce((sum, item) => sum + item.amount, 0),
@@ -489,8 +500,7 @@ export const App: React.FC = () => {
 
     for (const sub of subscriptions) {
       if (sub.include_in_monthly !== 1) continue;
-      const monthlyUsd =
-        sub.billing_cycle === 'annual' ? sub.amount / 12 : sub.amount;
+      const monthlyUsd = getSubscriptionMonthlyShareForMonth(sub, selectedMonth);
       const ves = bcvInfo.rate > 0 ? monthlyUsd * bcvInfo.rate : 0;
       const eur = bcvInfo.eurRate > 0 && ves > 0 ? ves / bcvInfo.eurRate : 0;
 
@@ -524,7 +534,7 @@ export const App: React.FC = () => {
       });
 
     return list;
-  }, [expenses, subscriptions, totalAmount, bcvInfo.rate, bcvInfo.eurRate]);
+  }, [expenses, subscriptions, totalAmount, bcvInfo.rate, bcvInfo.eurRate, selectedMonth]);
 
   const filteredExpenses = useMemo(() => {
     if (!activeCategoryFilter) return expenses;
@@ -1232,10 +1242,14 @@ export const App: React.FC = () => {
                     <>
                       <div className="space-y-2.5 max-h-88 overflow-y-auto pr-1">
                         {subscriptions.map((sub) => {
+                          const effectiveAmt = getSubscriptionAmountForMonth(
+                            sub,
+                            selectedMonth
+                          );
                           const monthlyEq =
                             sub.billing_cycle === 'annual'
-                              ? sub.amount / 12
-                              : sub.amount;
+                              ? effectiveAmt / 12
+                              : effectiveAmt;
                           const isIncluded = sub.include_in_monthly === 1;
                           return (
                             <div
@@ -1258,7 +1272,7 @@ export const App: React.FC = () => {
                                   </p>
                                   <p className="text-[10px] font-mono text-on-surface-variant">
                                     {sub.billing_cycle === 'annual'
-                                      ? `Anual (${formatCurrency(sub.amount)}/año)`
+                                      ? `Anual (${formatCurrency(effectiveAmt)}/año)`
                                       : 'Ciclo Mensual'}{' '}
                                     · {isIncluded ? 'En mes' : 'En anual'}
                                   </p>
@@ -1309,11 +1323,13 @@ export const App: React.FC = () => {
               categories={categories}
               subcategories={subcategories}
               subscriptions={subscriptions}
+              selectedMonth={selectedMonth}
               currentBcvRate={bcvInfo.rate}
               currentBcvEurRate={bcvInfo.eurRate}
               includeAnnualInMonthlyGlobal={includeAnnualInMonthlyGlobal}
               onToggleGlobalAnnualInMonthly={handleToggleGlobalAnnualInMonthly}
               onCreateSubscription={handleCreateSubscription}
+              onUpdateSubscription={handleUpdateSubscription}
               onToggleSubscriptionMonthly={handleToggleSubscriptionMonthly}
               onDeleteSubscription={handleDeleteSubscription}
               onOpenCategories={() => setIsCategoryModalOpen(true)}
