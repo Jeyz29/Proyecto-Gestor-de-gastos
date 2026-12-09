@@ -1,10 +1,11 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-sans: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
-  /* Tokens de Color del Sistema */
+  /* Tokens de Color del Sistema (Modo Claro) */
   --color-surface: #f8f9ff;
   --color-surface-dim: #cbdbf5;
   --color-surface-bright: #f8f9ff;
@@ -40,6 +41,121 @@
   --color-on-error: #ffffff;
   --color-error-container: #ffdad6;
   --color-on-error-container: #93000a;
+}
+
+/* Tokens de Color del Sistema (Modo Oscuro — Paleta Navy + Esmeralda G-Budget) */
+html.dark {
+  color-scheme: dark;
+
+  --color-surface: #070d19;
+  --color-surface-dim: #050a14;
+  --color-surface-bright: #12203a;
+  --color-surface-container-lowest: #0d1628;
+  --color-surface-container-low: #132038;
+  --color-surface-container: #1a2a47;
+  --color-surface-container-high: #213457;
+  --color-surface-container-highest: #29406b;
+  --color-on-surface: #e8effc;
+  --color-on-surface-variant: #94a3b8;
+  --color-outline: #475569;
+  --color-outline-variant: #1e2e4a;
+
+  --color-primary: #0d9488;
+  --color-on-primary: #ffffff;
+  --color-primary-container: #132038;
+  --color-on-primary-container: #94a3b8;
+
+  --color-secondary: #14b8a6;
+  --color-on-secondary: #ffffff;
+  --color-secondary-container: #113c3b;
+  --color-on-secondary-container: #5eead4;
+  --color-secondary-fixed: #134e4a;
+  --color-secondary-fixed-dim: #2dd4bf;
+
+  --color-tertiary: #fb7185;
+  --color-on-tertiary: #ffffff;
+  --color-tertiary-container: #4c0519;
+  --color-on-tertiary-container: #fda4af;
+  --color-tertiary-fixed: #4c0519;
+
+  --color-error: #f87171;
+  --color-on-error: #ffffff;
+  --color-error-container: #450a0a;
+  --color-on-error-container: #fecaca;
+}
+
+/* Adaptación global limpia para utilidades heredadas en modo oscuro */
+html.dark .bg-white {
+  background-color: var(--color-surface-container-lowest);
+}
+html.dark .bg-slate-50,
+html.dark .bg-slate-100 {
+  background-color: var(--color-surface-container-low);
+}
+html.dark .border-slate-100,
+html.dark .border-slate-200,
+html.dark .border-slate-200\/60,
+html.dark .border-slate-200\/50,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-200\/40 {
+  border-color: rgba(148, 163, 184, 0.16);
+}
+html.dark .divide-slate-100 > :not(:last-child),
+html.dark .divide-slate-100\/80 > :not(:last-child),
+html.dark .divide-slate-200 > :not(:last-child) {
+  border-color: rgba(148, 163, 184, 0.14);
+}
+html.dark .text-slate-600,
+html.dark .text-slate-700 {
+  color: #cbd5e1;
+}
+html.dark .text-slate-800,
+html.dark .text-slate-900 {
+  color: #f1f5f9;
+}
+html.dark .text-slate-500 {
+  color: #94a3b8;
+}
+html.dark .hover\:bg-slate-100:hover,
+html.dark .hover\:bg-slate-200:hover,
+html.dark .hover\:bg-slate-200\/50:hover,
+html.dark .hover\:bg-slate-200\/60:hover {
+  background-color: rgba(148, 163, 184, 0.14);
+}
+html.dark .bg-amber-50 {
+  background-color: rgba(245, 158, 11, 0.12);
+}
+html.dark .border-amber-200 {
+  border-color: rgba(245, 158, 11, 0.3);
+}
+html.dark .text-amber-900,
+html.dark .text-amber-800 {
+  color: #fde68a;
+}
+html.dark .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.2);
+}
+html.dark .bg-emerald-50 {
+  background-color: rgba(16, 185, 129, 0.12);
+}
+html.dark .border-emerald-200 {
+  border-color: rgba(16, 185, 129, 0.3);
+}
+html.dark .text-emerald-800,
+html.dark .text-emerald-700 {
+  color: #6ee7b7;
+}
+html.dark select option {
+  background-color: #0d1628;
+  color: #e8effc;
+}
+
+/* Evita transiciones desincronizadas al alternar modo claro/oscuro */
+html.theme-transitioning,
+html.theme-transitioning *,
+html.theme-transitioning *::before,
+html.theme-transitioning *::after {
+  transition: none !important;
 }
 
 @layer base {

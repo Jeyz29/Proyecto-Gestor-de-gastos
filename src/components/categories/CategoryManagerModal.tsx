@@ -31,14 +31,14 @@ interface CategoryManagerModalProps {
 }
 
 const PRESET_COLORS = [
-  '#10B981', // Emerald
-  '#3B82F6', // Blue
-  '#F59E0B', // Amber
-  '#8B5CF6', // Violet
-  '#EF4444', // Red
-  '#EC4899', // Pink
-  '#06B6D4', // Cyan
-  '#64748B', // Slate
+  { hex: '#10B981', label: 'Esmeralda' },
+  { hex: '#3B82F6', label: 'Azul' },
+  { hex: '#F59E0B', label: 'Ámbar' },
+  { hex: '#8B5CF6', label: 'Púrpura' },
+  { hex: '#EF4444', label: 'Rojo' },
+  { hex: '#EC4899', label: 'Rosa' },
+  { hex: '#06B6D4', label: 'Cian' },
+  { hex: '#64748B', label: 'Pizarra' },
 ];
 
 export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
@@ -54,14 +54,12 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
   onDeleteSubcategory,
 }) => {
   const [name, setName] = useState('');
-  const [color, setColor] = useState(PRESET_COLORS[0]);
+  const [color, setColor] = useState(PRESET_COLORS[0].hex);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   // Estado para expandir/colapsar las subcategorías de una categoría
-  const [expandedCatId, setExpandedCatId] = useState<string | null>(
-    categories[0]?.id || null
-  );
+  const [expandedCatId, setExpandedCatId] = useState<string | null>(null);
 
   // Edición de categoría padre
   const [editingCatId, setEditingCatId] = useState<string | null>(null);
@@ -107,6 +105,9 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
     setError(null);
     try {
       await onDeleteCategory(id);
+      if (expandedCatId === id) {
+        setExpandedCatId(null);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo eliminar');
     }
@@ -148,93 +149,135 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-3 sm:p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden border border-slate-100 flex flex-col max-h-[90vh]">
-        {/* Header */}
-        <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 shrink-0 gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <Tag className="w-5 h-5 text-indigo-600 shrink-0" />
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="categories-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(15,23,42,0.45)] dark:bg-[rgba(1,15,31,0.75)] backdrop-blur-sm p-3 sm:p-4"
+    >
+      <div className="w-full max-w-[540px] bg-[#ffffff] dark:bg-[#0d1c2d] rounded-2xl border border-[#e2e8f0] dark:border-[#1e293b] shadow-2xl dark:shadow-[0_25px_50px_-12px_rgba(0,0,0,0.7)] overflow-hidden flex flex-col max-h-[90vh]">
+        {/* Header estilo Stitch */}
+        <header className="px-5 sm:px-6 pt-5 sm:pt-6 pb-4 sm:pb-5 flex items-start justify-between gap-4 border-b border-[#f1f5f9] dark:border-[#1e293b] shrink-0">
+          <div className="flex items-start gap-3 min-w-0">
+            <div
+              aria-hidden="true"
+              className="mt-0.5 shrink-0 text-emerald-600 dark:text-[#4edea3]"
+            >
+              <Tag className="w-5 h-5" />
+            </div>
             <div className="min-w-0">
-              <h2 className="text-base sm:text-lg font-semibold text-slate-800 truncate">
+              <h2
+                id="categories-modal-title"
+                className="text-[18px] font-bold text-[#0f172a] dark:text-[#f8fafc] leading-tight tracking-tight truncate"
+              >
                 Categorías y Subcategorías
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="mt-1 text-[13px] text-[#64748b] dark:text-[#94a3b8] leading-snug">
                 Crea o modifica categorías y sus divisiones (ej. Proteína, Verduras...)
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer shrink-0"
+            aria-label="Cerrar modal"
+            className="p-1.5 -mr-1.5 -mt-1 text-[#94a3b8] hover:text-[#334155] hover:bg-[#f1f5f9] dark:hover:text-[#f8fafc] dark:hover:bg-[#1c2b3c] rounded-lg transition-colors cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
-        </div>
+        </header>
 
-        <div className="p-4 sm:p-6 space-y-5 overflow-y-auto">
-          {/* Formulario nueva categoría principal */}
+        {/* Cuerpo scrolleable */}
+        <div className="px-5 sm:px-6 py-5 space-y-6 overflow-y-auto">
+          {/* Sección: Nueva Categoría Principal */}
           <form
             onSubmit={handleSubmitCategory}
-            className="bg-slate-50 p-3.5 sm:p-4 rounded-xl border border-slate-100 space-y-3"
+            className="bg-[#f8fafc] dark:bg-[#122131] border border-[#e2e8f0]/80 dark:border-[#1e293b] rounded-xl p-4"
           >
-            <label className="block text-xs font-semibold text-slate-600 uppercase tracking-wider">
+            <label
+              htmlFor="new-category-input"
+              className="block text-[11px] font-bold uppercase tracking-wider text-[#64748b] dark:text-[#94a3b8] mb-3"
+            >
               Nueva Categoría Principal
             </label>
-            <div className="flex gap-2">
+
+            <div className="flex items-center gap-2.5">
               <input
+                id="new-category-input"
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Ej: Gimnasio, Mascotas, Educación..."
-                className="flex-1 min-w-0 px-3 sm:px-3.5 py-2 bg-white rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="flex-1 min-w-0 h-10 px-3.5 text-sm bg-[#ffffff] dark:bg-[#051424] border border-[#e2e8f0] dark:border-[#334155] rounded-lg text-[#0f172a] dark:text-[#f8fafc] placeholder:text-[#94a3b8] dark:placeholder:text-[#64748b] focus:outline-none focus:ring-2 focus:ring-[#0f172a]/10 focus:border-[#0f172a] dark:focus:ring-[#4edea3]/20 dark:focus:border-[#4edea3] transition-all"
                 required
               />
               <button
                 type="submit"
                 disabled={submitting || !name.trim()}
-                className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-sm font-medium rounded-xl transition-colors cursor-pointer shrink-0"
+                className="h-10 px-4 bg-[#0f172a] hover:bg-[#1e293b] active:bg-[#020617] text-white dark:bg-[#4edea3] dark:hover:bg-[#6ffbbe] dark:active:bg-[#10b981] dark:text-[#003824] disabled:opacity-45 text-sm font-semibold rounded-lg inline-flex items-center gap-1.5 shadow-sm transition-colors shrink-0 cursor-pointer"
               >
-                <Plus className="w-4 h-4" />
-                Crear
+                <Plus className="w-4 h-4 stroke-[2.25]" />
+                <span>Crear</span>
               </button>
             </div>
 
-            <div className="flex items-center gap-2.5 flex-wrap pt-1">
-              <span className="text-xs text-slate-500 mr-1">Color:</span>
-              {PRESET_COLORS.map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  onClick={() => setColor(preset)}
-                  className={`w-6 h-6 rounded-full transition-transform cursor-pointer ${
-                    color === preset
-                      ? 'scale-125 ring-2 ring-offset-2 ring-slate-800'
-                      : 'hover:scale-110'
-                  }`}
-                  style={{ backgroundColor: preset }}
-                />
-              ))}
+            {/* Selector de Colores */}
+            <div className="mt-3.5 flex items-center gap-3 flex-wrap">
+              <span className="text-xs font-medium text-[#64748b] dark:text-[#94a3b8]">
+                Color:
+              </span>
+              <div
+                role="radiogroup"
+                aria-label="Color de categoría"
+                className="flex items-center gap-2 flex-wrap"
+              >
+                {PRESET_COLORS.map((preset) => {
+                  const isSelected = color === preset.hex;
+                  return (
+                    <button
+                      key={preset.hex}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      aria-label={preset.label}
+                      onClick={() => setColor(preset.hex)}
+                      className={`w-6 h-6 rounded-full transition-all cursor-pointer ${
+                        isSelected
+                          ? 'ring-2 ring-[#0f172a] ring-offset-2 ring-offset-[#f8fafc] dark:ring-[#f8fafc] dark:ring-offset-[#122131]'
+                          : 'hover:scale-105'
+                      }`}
+                      style={{ backgroundColor: preset.hex }}
+                    />
+                  );
+                })}
+              </div>
             </div>
           </form>
 
           {error && (
-            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
+            <div className="p-3 rounded-xl bg-red-50 dark:bg-[#93000a]/25 border border-red-200 dark:border-[#93000a]/50 text-xs text-red-700 dark:text-[#ffb4ab]">
               {error}
             </div>
           )}
 
-          {/* Lista de categorías y sus subcategorías */}
-          <div>
-            <div className="flex flex-wrap items-center justify-between gap-1 mb-2.5">
-              <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+          {/* Sección: Categorías Existentes */}
+          <section aria-labelledby="existing-categories-heading">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+              <h3
+                id="existing-categories-heading"
+                className="text-[11px] font-bold uppercase tracking-wider text-[#64748b] dark:text-[#94a3b8]"
+              >
                 Categorías Existentes ({categories.length})
               </h3>
-              <span className="text-[11px] text-slate-400">
+              <span className="text-[11px] text-[#94a3b8] dark:text-[#64748b]">
                 Haz clic en una categoría para ver/agregar subcategorías
               </span>
             </div>
 
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               {categories.map((cat) => {
                 const catSubs = subcategories.filter((s) => s.category_id === cat.id);
                 const isExpanded = expandedCatId === cat.id;
@@ -243,36 +286,43 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
                 return (
                   <div
                     key={cat.id}
-                    className="border border-slate-200/90 rounded-xl overflow-hidden bg-white"
+                    className={`rounded-xl overflow-hidden border transition-colors bg-[#ffffff] dark:bg-[#122131] ${
+                      isExpanded
+                        ? 'border-[#cbd5e1] dark:border-[#334155]'
+                        : 'border-[#e2e8f0] hover:border-[#cbd5e1] dark:border-[#1e293b] dark:hover:border-[#334155]'
+                    }`}
                   >
-                    {/* Cabecera de Categoría */}
-                    <div className="flex items-center justify-between px-3.5 py-2.5 bg-slate-50/60 hover:bg-slate-50 transition-colors">
+                    {/* Fila de Categoría */}
+                    <div className="group flex items-center justify-between px-3.5 py-2.5 hover:bg-[#f8fafc] dark:hover:bg-[#1c2b3c]/60 transition-colors">
                       {isEditingCat ? (
-                        <div className="flex-1 flex flex-wrap items-center gap-2 pr-2">
+                        <div className="flex-1 flex flex-wrap items-center gap-2 pr-1">
                           <input
                             type="text"
                             value={editCatName}
                             onChange={(e) => setEditCatName(e.target.value)}
-                            className="flex-1 min-w-36 px-2.5 py-1 bg-white border border-indigo-300 rounded-lg text-sm focus:outline-none"
+                            className="flex-1 min-w-36 h-8 px-2.5 bg-[#ffffff] dark:bg-[#051424] border border-[#cbd5e1] dark:border-[#4edea3]/60 rounded-lg text-sm text-[#0f172a] dark:text-[#f8fafc] focus:outline-none focus:ring-2 focus:ring-[#0f172a]/10 dark:focus:ring-[#4edea3]/20"
                             autoFocus
                           />
-                          <div className="flex items-center gap-1">
+                          <div className="flex items-center gap-1.5">
                             {PRESET_COLORS.map((c) => (
                               <button
-                                key={c}
+                                key={c.hex}
                                 type="button"
-                                onClick={() => setEditCatColor(c)}
-                                className={`w-4 h-4 rounded-full cursor-pointer ${
-                                  editCatColor === c ? 'ring-2 ring-slate-800' : ''
+                                aria-label={c.label}
+                                onClick={() => setEditCatColor(c.hex)}
+                                className={`w-4 h-4 rounded-full cursor-pointer transition-transform ${
+                                  editCatColor === c.hex
+                                    ? 'ring-2 ring-[#0f172a] dark:ring-[#f8fafc] ring-offset-1 ring-offset-[#ffffff] dark:ring-offset-[#122131] scale-110'
+                                    : 'hover:scale-110'
                                 }`}
-                                style={{ backgroundColor: c }}
+                                style={{ backgroundColor: c.hex }}
                               />
                             ))}
                           </div>
                           <button
                             type="button"
                             onClick={() => handleSaveEditCategory(cat.id)}
-                            className="p-1 text-emerald-600 hover:bg-emerald-50 rounded cursor-pointer"
+                            className="p-1.5 text-emerald-600 dark:text-[#4edea3] hover:bg-emerald-50 dark:hover:bg-[#4edea3]/15 rounded-lg cursor-pointer transition-colors"
                             title="Guardar cambios"
                           >
                             <Check className="w-4 h-4" />
@@ -280,7 +330,7 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
                           <button
                             type="button"
                             onClick={() => setEditingCatId(null)}
-                            className="p-1 text-slate-400 hover:bg-slate-200 rounded cursor-pointer"
+                            className="p-1.5 text-[#94a3b8] hover:text-[#334155] hover:bg-[#f1f5f9] dark:hover:text-[#f8fafc] dark:hover:bg-[#273647] rounded-lg cursor-pointer transition-colors"
                             title="Cancelar"
                           >
                             <X className="w-4 h-4" />
@@ -294,45 +344,48 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
                               setExpandedCatId(isExpanded ? null : cat.id);
                               setNewSubName('');
                             }}
-                            className="flex items-center gap-2.5 flex-1 text-left cursor-pointer"
+                            className="flex items-center gap-3 flex-1 min-w-0 text-left cursor-pointer"
                           >
                             {isExpanded ? (
-                              <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+                              <ChevronDown className="w-4 h-4 text-[#64748b] dark:text-[#d4e4fa] shrink-0 transition-colors" />
                             ) : (
-                              <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                              <ChevronRight className="w-4 h-4 text-[#94a3b8] dark:text-[#64748b] group-hover:text-[#475569] dark:group-hover:text-[#d4e4fa] shrink-0 transition-colors" />
                             )}
                             <span
-                              className="w-3.5 h-3.5 rounded-full shrink-0"
+                              aria-hidden="true"
+                              className="w-3 h-3 rounded-full shrink-0"
                               style={{ backgroundColor: cat.color }}
                             />
-                            <span className="text-sm font-semibold text-slate-800">
+                            <span className="text-sm font-semibold text-[#1e293b] dark:text-[#f8fafc] truncate">
                               {cat.name}
                             </span>
-                            <span className="text-xs px-2 py-0.5 rounded-full bg-slate-200/70 text-slate-600">
+                            <span className="px-2 py-0.5 text-[11px] font-medium bg-[#f1f5f9] text-[#64748b] dark:bg-[#1c2b3c] dark:text-[#94a3b8] dark:border dark:border-[#334155]/60 rounded-full shrink-0">
                               {catSubs.length} sub.
                             </span>
                           </button>
 
-                          <div className="flex items-center gap-1">
+                          <div className="flex items-center gap-1 ml-2 shrink-0">
                             <button
                               type="button"
+                              aria-label={`Editar ${cat.name}`}
                               onClick={() => {
                                 setEditingCatId(cat.id);
                                 setEditCatName(cat.name);
                                 setEditCatColor(cat.color);
                               }}
-                              className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors cursor-pointer"
+                              className="p-1.5 text-[#94a3b8] hover:text-[#0f172a] hover:bg-[#f1f5f9] dark:hover:text-[#f8fafc] dark:hover:bg-[#273647] rounded-lg transition-colors cursor-pointer"
                               title="Editar nombre o color de categoría"
                             >
-                              <Edit3 className="w-3.5 h-3.5" />
+                              <Edit3 className="w-4 h-4" />
                             </button>
                             <button
                               type="button"
+                              aria-label={`Eliminar ${cat.name}`}
                               onClick={() => handleDeleteCat(cat.id)}
-                              className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                              className="p-1.5 text-[#94a3b8] hover:text-red-600 hover:bg-red-50 dark:hover:text-[#ffb4ab] dark:hover:bg-[#93000a]/30 rounded-lg transition-colors cursor-pointer"
                               title="Eliminar categoría"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <Trash2 className="w-4 h-4" />
                             </button>
                           </div>
                         </>
@@ -341,10 +394,9 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
 
                     {/* Panel desplegable de Subcategorías */}
                     {isExpanded && (
-                      <div className="p-3.5 bg-white border-t border-slate-100 space-y-3">
-                        {/* Lista de subcategorías actuales */}
+                      <div className="p-3.5 bg-[#f8fafc]/80 dark:bg-[#091524]/70 border-t border-[#f1f5f9] dark:border-[#1e293b] space-y-3">
                         {catSubs.length === 0 ? (
-                          <p className="text-xs text-slate-400 italic pl-2">
+                          <p className="text-xs text-[#94a3b8] dark:text-[#64748b] italic pl-2">
                             Sin subcategorías aún. Añade una abajo (ej. Proteína, Verduras...).
                           </p>
                         ) : (
@@ -354,7 +406,7 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
                               return (
                                 <div
                                   key={sub.id}
-                                  className="flex items-center justify-between pl-3 pr-2 py-1.5 rounded-lg bg-slate-50/70 hover:bg-slate-100/70 transition-colors"
+                                  className="flex items-center justify-between pl-3 pr-2 py-1.5 rounded-lg bg-[#ffffff] dark:bg-[#122131] border border-[#e2e8f0]/75 dark:border-[#1e293b] hover:border-[#cbd5e1] dark:hover:border-[#334155] transition-colors"
                                 >
                                   {isEditingSub ? (
                                     <div className="flex items-center gap-1.5 flex-1">
@@ -362,13 +414,13 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
                                         type="text"
                                         value={editSubName}
                                         onChange={(e) => setEditSubName(e.target.value)}
-                                        className="flex-1 px-2 py-1 bg-white border border-indigo-300 rounded text-xs focus:outline-none"
+                                        className="flex-1 px-2.5 py-1 bg-[#ffffff] dark:bg-[#051424] border border-[#cbd5e1] dark:border-[#4edea3]/60 rounded-md text-xs text-[#0f172a] dark:text-[#f8fafc] focus:outline-none"
                                         autoFocus
                                       />
                                       <button
                                         type="button"
                                         onClick={() => handleSaveEditSub(sub.id)}
-                                        className="p-1 text-emerald-600 hover:bg-emerald-50 rounded cursor-pointer"
+                                        className="p-1 text-emerald-600 dark:text-[#4edea3] hover:bg-emerald-50 dark:hover:bg-[#4edea3]/15 rounded cursor-pointer"
                                         title="Guardar"
                                       >
                                         <Check className="w-3.5 h-3.5" />
@@ -376,7 +428,7 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
                                       <button
                                         type="button"
                                         onClick={() => setEditingSubId(null)}
-                                        className="p-1 text-slate-400 hover:bg-slate-200 rounded cursor-pointer"
+                                        className="p-1 text-[#94a3b8] hover:text-[#334155] dark:hover:text-[#f8fafc] hover:bg-[#f1f5f9] dark:hover:bg-[#273647] rounded cursor-pointer"
                                         title="Cancelar"
                                       >
                                         <X className="w-3.5 h-3.5" />
@@ -384,29 +436,29 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
                                     </div>
                                   ) : (
                                     <>
-                                      <div className="flex items-center gap-2 text-xs font-medium text-slate-700">
-                                        <CornerDownRight className="w-3.5 h-3.5 text-slate-400" />
-                                        <span>{sub.name}</span>
+                                      <div className="flex items-center gap-2 text-xs font-medium text-[#334155] dark:text-[#e2e8f0] min-w-0">
+                                        <CornerDownRight className="w-3.5 h-3.5 text-[#94a3b8] dark:text-[#64748b] shrink-0" />
+                                        <span className="truncate">{sub.name}</span>
                                       </div>
-                                      <div className="flex items-center gap-1">
+                                      <div className="flex items-center gap-1 shrink-0">
                                         <button
                                           type="button"
                                           onClick={() => {
                                             setEditingSubId(sub.id);
                                             setEditSubName(sub.name);
                                           }}
-                                          className="p-1 text-slate-400 hover:text-indigo-600 rounded cursor-pointer"
+                                          className="p-1 text-[#94a3b8] hover:text-[#0f172a] dark:hover:text-[#f8fafc] hover:bg-[#f1f5f9] dark:hover:bg-[#273647] rounded cursor-pointer transition-colors"
                                           title="Renombrar subcategoría"
                                         >
-                                          <Edit3 className="w-3 h-3" />
+                                          <Edit3 className="w-3.5 h-3.5" />
                                         </button>
                                         <button
                                           type="button"
                                           onClick={() => handleDeleteSub(sub.id)}
-                                          className="p-1 text-slate-400 hover:text-red-600 rounded cursor-pointer"
+                                          className="p-1 text-[#94a3b8] hover:text-red-600 dark:hover:text-[#ffb4ab] hover:bg-red-50 dark:hover:bg-[#93000a]/30 rounded cursor-pointer transition-colors"
                                           title="Eliminar subcategoría"
                                         >
-                                          <Trash2 className="w-3 h-3" />
+                                          <Trash2 className="w-3.5 h-3.5" />
                                         </button>
                                       </div>
                                     </>
@@ -420,21 +472,21 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
                         {/* Formulario rápido para añadir subcategoría */}
                         <form
                           onSubmit={(e) => handleAddSub(e, cat.id)}
-                          className="flex items-center gap-2 pt-1"
+                          className="flex items-center gap-2 pt-0.5"
                         >
                           <input
                             type="text"
                             value={newSubName}
                             onChange={(e) => setNewSubName(e.target.value)}
                             placeholder={`Nueva subcategoría en ${cat.name}...`}
-                            className="flex-1 min-w-0 px-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            className="flex-1 min-w-0 h-9 px-3 rounded-lg bg-[#ffffff] dark:bg-[#051424] border border-[#e2e8f0] dark:border-[#334155] text-xs text-[#0f172a] dark:text-[#f8fafc] placeholder:text-[#94a3b8] dark:placeholder:text-[#64748b] focus:outline-none focus:ring-2 focus:ring-[#0f172a]/10 focus:border-[#0f172a] dark:focus:ring-[#4edea3]/20 dark:focus:border-[#4edea3] transition-all"
                           />
                           <button
                             type="submit"
                             disabled={!newSubName.trim()}
-                            className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 bg-slate-800 hover:bg-slate-900 disabled:opacity-40 text-white text-xs font-medium rounded-lg transition-colors cursor-pointer shrink-0"
+                            className="inline-flex items-center gap-1 h-9 px-3 bg-[#0f172a] hover:bg-[#1e293b] text-white dark:bg-[#4edea3] dark:hover:bg-[#6ffbbe] dark:text-[#003824] disabled:opacity-40 text-xs font-semibold rounded-lg transition-colors cursor-pointer shrink-0"
                           >
-                            <Plus className="w-3.5 h-3.5" />
+                            <Plus className="w-3.5 h-3.5 stroke-[2.25]" />
                             <span className="hidden sm:inline">Subcategoría</span>
                             <span className="sm:hidden">Añadir</span>
                           </button>
@@ -445,7 +497,7 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({
                 );
               })}
             </div>
-          </div>
+          </section>
         </div>
       </div>
     </div>

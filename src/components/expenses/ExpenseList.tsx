@@ -11,6 +11,8 @@ import {
   Search,
   Globe,
   ArrowUpDown,
+  SlidersHorizontal,
+  RotateCcw,
 } from 'lucide-react';
 import type {
   Expense,
@@ -61,10 +63,20 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
   onUpdateExpense,
   onDeleteExpense,
 }) => {
-  // Estado del buscador, ordenamiento y alcance global ("Todos los meses")
+  // Estado del buscador, ordenamiento, filtros avanzados y alcance global ("Todos los meses")
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [searchAllMonths, setSearchAllMonths] = useState<boolean>(false);
-  const [sortOrder, setSortOrder] = useState<'recent' | 'highest' | 'lowest'>('recent');
+  const [sortOrder, setSortOrder] = useState<
+    'recent' | 'oldest' | 'highest' | 'lowest' | 'alpha_asc' | 'category'
+  >('recent');
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState<boolean>(false);
+  const [filterCategoryId, setFilterCategoryId] = useState<string>('');
+  const [filterSubcategoryId, setFilterSubcategoryId] = useState<string>('');
+  const [filterDateFrom, setFilterDateFrom] = useState<string>('');
+  const [filterDateTo, setFilterDateTo] = useState<string>('');
+  const [filterMinAmount, setFilterMinAmount] = useState<string>('');
+  const [filterMaxAmount, setFilterMaxAmount] = useState<string>('');
+  const [filterFxDiff, setFilterFxDiff] = useState<'all' | 'savings' | 'loss'>('all');
   const [allMonthsExpenses, setAllMonthsExpenses] = useState<Expense[]>([]);
 
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -97,12 +109,97 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
   const sourceExpenses =
     searchAllMonths && allMonthsExpenses.length > 0 ? allMonthsExpenses : expenses;
 
-  // Filtrado instantáneo por descripción, categoría, subcategoría, monto, fecha o filtro de día en gráfica
+  const effectiveCategoryId = filterCategoryId || activeCategoryFilter || '';
+
+  const filterSubcategoryOptions = useMemo(() => {
+    if (!effectiveCategoryId) return subcategories;
+    return subcategories.filter((s) => s.category_id === effectiveCategoryId);
+  }, [subcategories, effectiveCategoryId]);
+
+  const activeAdvancedFilterCount = useMemo(() => {
+    let count = 0;
+    if (filterCategoryId) count += 1;
+    if (filterSubcategoryId) count += 1;
+    if (filterDateFrom || filterDateTo) count += 1;
+    if (filterMinAmount.trim() !== '' || filterMaxAmount.trim() !== '') count += 1;
+    if (filterFxDiff !== 'all') count += 1;
+    return count;
+  }, [
+    filterCategoryId,
+    filterSubcategoryId,
+    filterDateFrom,
+    filterDateTo,
+    filterMinAmount,
+    filterMaxAmount,
+    filterFxDiff,
+  ]);
+
+  const clearAllFilters = () => {
+    setSearchQuery('');
+    setFilterCategoryId('');
+    setFilterSubcategoryId('');
+    setFilterDateFrom('');
+    setFilterDateTo('');
+    setFilterMinAmount('');
+    setFilterMaxAmount('');
+    setFilterFxDiff('all');
+    onClearDateFilter?.();
+    onClearCategoryFilter?.();
+  };
+
+  // Filtrado instantáneo por búsqueda, categoría, subcategoría, rango de fechas, montos, diferencial y día
   const displayedExpenses = useMemo(() => {
     let list = sourceExpenses;
 
     if (!searchAllMonths && selectedDateFilter) {
       list = list.filter((exp) => exp.expense_date === selectedDateFilter);
+    }
+
+    if (effectiveCategoryId) {
+      list = list.filter((exp) => exp.category_id === effectiveCategoryId);
+    }
+
+    if (filterSubcategoryId) {
+      if (filterSubcategoryId === '__general__') {
+        list = list.filter((exp) => !exp.subcategory_id);
+      } else {
+        list = list.filter((exp) => exp.subcategory_id === filterSubcategoryId);
+      }
+    }
+
+    if (filterDateFrom) {
+      list = list.filter((exp) => exp.expense_date >= filterDateFrom);
+    }
+
+    if (filterDateTo) {
+      list = list.filter((exp) => exp.expense_date <= filterDateTo);
+    }
+
+    const minVal = filterMinAmount.trim() !== '' ? parseFloat(filterMinAmount) : NaN;
+    if (!isNaN(minVal) && minVal >= 0) {
+      list = list.filter((exp) => exp.amount >= minVal);
+    }
+
+    const maxVal = filterMaxAmount.trim() !== '' ? parseFloat(filterMaxAmount) : NaN;
+    if (!isNaN(maxVal) && maxVal >= 0) {
+      list = list.filter((exp) => exp.amount <= maxVal);
+    }
+
+    if (filterFxDiff !== 'all') {
+      list = list.filter((exp) => {
+        const vesAmount =
+          exp.amount_ves > 0
+            ? exp.amount_ves
+            : currentBcvRate > 0
+              ? exp.amount * currentBcvRate
+              : 0;
+        const usdTodayEq =
+          currentBcvRate > 0 && vesAmount > 0 ? vesAmount / currentBcvRate : exp.amount;
+        const diff = exp.amount - usdTodayEq;
+        if (filterFxDiff === 'savings') return diff >= 0.02;
+        if (filterFxDiff === 'loss') return diff <= -0.02;
+        return true;
+      });
     }
 
     const q = normalizeText(searchQuery.trim());
@@ -132,14 +229,45 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
       });
     }
 
-    if (sortOrder === 'highest') {
-      return [...list].sort((a, b) => b.amount - a.amount);
+    const sorted = [...list];
+    switch (sortOrder) {
+      case 'oldest':
+        return sorted.sort((a, b) => a.expense_date.localeCompare(b.expense_date));
+      case 'highest':
+        return sorted.sort((a, b) => b.amount - a.amount);
+      case 'lowest':
+        return sorted.sort((a, b) => a.amount - b.amount);
+      case 'alpha_asc':
+        return sorted.sort((a, b) =>
+          (a.description || '').localeCompare(b.description || '', 'es', {
+            sensitivity: 'base',
+          })
+        );
+      case 'category':
+        return sorted.sort((a, b) =>
+          (a.category_name || '').localeCompare(b.category_name || '', 'es', {
+            sensitivity: 'base',
+          })
+        );
+      case 'recent':
+      default:
+        return sorted.sort((a, b) => b.expense_date.localeCompare(a.expense_date));
     }
-    if (sortOrder === 'lowest') {
-      return [...list].sort((a, b) => a.amount - b.amount);
-    }
-    return list;
-  }, [sourceExpenses, searchAllMonths, selectedDateFilter, searchQuery, sortOrder]);
+  }, [
+    sourceExpenses,
+    searchAllMonths,
+    selectedDateFilter,
+    effectiveCategoryId,
+    filterSubcategoryId,
+    filterDateFrom,
+    filterDateTo,
+    filterMinAmount,
+    filterMaxAmount,
+    filterFxDiff,
+    currentBcvRate,
+    searchQuery,
+    sortOrder,
+  ]);
 
   // Subtotales de los movimientos filtrados
   const filteredTotals = useMemo(() => {
@@ -282,11 +410,17 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
     searchQuery.trim().length > 0 ||
     searchAllMonths ||
     Boolean(selectedDateFilter) ||
-    Boolean(activeCategoryFilter);
+    Boolean(activeCategoryFilter) ||
+    activeAdvancedFilterCount > 0;
 
   const activeCategoryObj = useMemo(
-    () => categories.find((c) => c.id === activeCategoryFilter),
-    [categories, activeCategoryFilter]
+    () => categories.find((c) => c.id === effectiveCategoryId),
+    [categories, effectiveCategoryId]
+  );
+
+  const activeSubcategoryObj = useMemo(
+    () => subcategories.find((s) => s.id === filterSubcategoryId),
+    [subcategories, filterSubcategoryId]
   );
 
   return (
@@ -324,15 +458,47 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
               <select
                 value={sortOrder}
                 onChange={(e) =>
-                  setSortOrder(e.target.value as 'recent' | 'highest' | 'lowest')
+                  setSortOrder(
+                    e.target.value as
+                      | 'recent'
+                      | 'oldest'
+                      | 'highest'
+                      | 'lowest'
+                      | 'alpha_asc'
+                      | 'category'
+                  )
                 }
                 className="bg-transparent font-medium text-xs text-on-surface focus:outline-none cursor-pointer"
+                aria-label="Ordenar movimientos"
               >
                 <option value="recent">Más recientes</option>
+                <option value="oldest">Más antiguos</option>
                 <option value="highest">Mayor monto</option>
                 <option value="lowest">Menor monto</option>
+                <option value="alpha_asc">Concepto (A–Z)</option>
+                <option value="category">Categoría (A–Z)</option>
               </select>
             </div>
+
+            {/* Botón de Filtros Avanzados */}
+            <button
+              type="button"
+              onClick={() => setShowAdvancedFilters((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                showAdvancedFilters || activeAdvancedFilterCount > 0
+                  ? 'bg-secondary/15 text-secondary border border-secondary/30'
+                  : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container hover:text-on-surface border border-transparent'
+              }`}
+              title="Mostrar u ocultar filtros avanzados"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Filtros</span>
+              {activeAdvancedFilterCount > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full bg-secondary text-white text-[10px] font-mono font-bold">
+                  {activeAdvancedFilterCount}
+                </span>
+              )}
+            </button>
 
             {/* Botón para alternar búsqueda en todos los meses */}
             <button
@@ -345,17 +511,166 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
               title="Buscar movimientos en todo tu historial de meses"
             >
               <Globe className="w-3.5 h-3.5" />
-              <span>Buscar en todos los meses</span>
+              <span>Todos los meses</span>
             </button>
           </div>
         </div>
 
-        {/* Filtros rápidos activos (Fecha seleccionada en gráfica o Categoría activa) */}
-        {(selectedDateFilter || activeCategoryObj) && (
+        {/* Panel desplegable de Filtros Avanzados */}
+        {showAdvancedFilters && (
+          <div className="p-3.5 sm:p-4 rounded-xl bg-surface-container-low/75 border border-slate-200/70 space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {/* Categoría */}
+              <div>
+                <label className="block text-[10px] font-mono uppercase tracking-wider text-on-surface-variant font-semibold mb-1">
+                  Categoría
+                </label>
+                <select
+                  value={effectiveCategoryId}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setFilterCategoryId(val);
+                    setFilterSubcategoryId('');
+                    if (!val && activeCategoryFilter) {
+                      onClearCategoryFilter?.();
+                    }
+                  }}
+                  className="w-full px-2.5 py-1.5 bg-surface-container-lowest rounded-lg border border-slate-200 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary/20"
+                >
+                  <option value="">Todas las categorías</option>
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Subcategoría */}
+              <div>
+                <label className="block text-[10px] font-mono uppercase tracking-wider text-on-surface-variant font-semibold mb-1">
+                  Subcategoría
+                </label>
+                <select
+                  value={filterSubcategoryId}
+                  onChange={(e) => setFilterSubcategoryId(e.target.value)}
+                  className="w-full px-2.5 py-1.5 bg-surface-container-lowest rounded-lg border border-slate-200 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary/20"
+                >
+                  <option value="">Todas las subcategorías</option>
+                  <option value="__general__">General (sin subcategoría)</option>
+                  {filterSubcategoryOptions.map((sub) => (
+                    <option key={sub.id} value={sub.id}>
+                      {sub.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Diferencial Cambiario */}
+              <div>
+                <label className="block text-[10px] font-mono uppercase tracking-wider text-on-surface-variant font-semibold mb-1">
+                  Diferencial BCV
+                </label>
+                <select
+                  value={filterFxDiff}
+                  onChange={(e) =>
+                    setFilterFxDiff(e.target.value as 'all' | 'savings' | 'loss')
+                  }
+                  className="w-full px-2.5 py-1.5 bg-surface-container-lowest rounded-lg border border-slate-200 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary/20"
+                >
+                  <option value="all">Todos los movimientos</option>
+                  <option value="savings">Ahorro cambiario (+USD hoy)</option>
+                  <option value="loss">Sobrecosto cambiario (-USD hoy)</option>
+                </select>
+              </div>
+
+              {/* Rango de Fechas */}
+              <div className="sm:col-span-2 lg:col-span-2 grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[10px] font-mono uppercase tracking-wider text-on-surface-variant font-semibold mb-1">
+                    Desde fecha
+                  </label>
+                  <input
+                    type="date"
+                    value={filterDateFrom}
+                    onChange={(e) => setFilterDateFrom(e.target.value)}
+                    className="w-full px-2.5 py-1.5 bg-surface-container-lowest rounded-lg border border-slate-200 text-xs font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary/20"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-mono uppercase tracking-wider text-on-surface-variant font-semibold mb-1">
+                    Hasta fecha
+                  </label>
+                  <input
+                    type="date"
+                    value={filterDateTo}
+                    onChange={(e) => setFilterDateTo(e.target.value)}
+                    className="w-full px-2.5 py-1.5 bg-surface-container-lowest rounded-lg border border-slate-200 text-xs font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary/20"
+                  />
+                </div>
+              </div>
+
+              {/* Rango de Montos USD */}
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[10px] font-mono uppercase tracking-wider text-on-surface-variant font-semibold mb-1">
+                    Mín. ($)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="0.00"
+                    value={filterMinAmount}
+                    onChange={(e) => setFilterMinAmount(e.target.value)}
+                    className="w-full px-2.5 py-1.5 bg-surface-container-lowest rounded-lg border border-slate-200 text-xs font-mono text-on-surface placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-secondary/20"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-mono uppercase tracking-wider text-on-surface-variant font-semibold mb-1">
+                    Máx. ($)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="Sin tope"
+                    value={filterMaxAmount}
+                    onChange={(e) => setFilterMaxAmount(e.target.value)}
+                    className="w-full px-2.5 py-1.5 bg-surface-container-lowest rounded-lg border border-slate-200 text-xs font-mono text-on-surface placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-secondary/20"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {activeAdvancedFilterCount > 0 && (
+              <div className="flex justify-end pt-1">
+                <button
+                  type="button"
+                  onClick={clearAllFilters}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Restablecer filtros
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Chips de filtros activos */}
+        {(selectedDateFilter ||
+          activeCategoryObj ||
+          filterSubcategoryId ||
+          filterDateFrom ||
+          filterDateTo ||
+          filterMinAmount.trim() !== '' ||
+          filterMaxAmount.trim() !== '' ||
+          filterFxDiff !== 'all') && (
           <div className="flex flex-wrap items-center gap-2">
             {selectedDateFilter && onClearDateFilter && (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-secondary/10 text-secondary text-xs font-mono font-semibold">
-                Día filtrado: {formatShortDate(selectedDateFilter)} ({selectedDateFilter})
+                Día: {formatShortDate(selectedDateFilter)}
                 <button
                   type="button"
                   onClick={onClearDateFilter}
@@ -365,23 +680,97 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
                 </button>
               </span>
             )}
-            {activeCategoryObj && onClearCategoryFilter && (
+            {activeCategoryObj && (
               <span
                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold"
                 style={{
-                  backgroundColor: `${activeCategoryObj.color}18`,
+                  backgroundColor: `${activeCategoryObj.color}20`,
                   color: activeCategoryObj.color,
                 }}
               >
                 Categoría: {activeCategoryObj.name}
                 <button
                   type="button"
-                  onClick={onClearCategoryFilter}
+                  onClick={() => {
+                    setFilterCategoryId('');
+                    setFilterSubcategoryId('');
+                    onClearCategoryFilter?.();
+                  }}
                   className="hover:opacity-75 rounded p-0.5 cursor-pointer"
                 >
                   <X className="w-3 h-3" />
                 </button>
               </span>
+            )}
+            {filterSubcategoryId && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container text-on-surface text-xs font-semibold">
+                Subcategoría:{' '}
+                {filterSubcategoryId === '__general__'
+                  ? 'General'
+                  : activeSubcategoryObj?.name || 'Seleccionada'}
+                <button
+                  type="button"
+                  onClick={() => setFilterSubcategoryId('')}
+                  className="hover:opacity-75 rounded p-0.5 cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+            {(filterDateFrom || filterDateTo) && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container text-on-surface text-xs font-mono font-semibold">
+                Fechas: {filterDateFrom || '...'} → {filterDateTo || '...'}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilterDateFrom('');
+                    setFilterDateTo('');
+                  }}
+                  className="hover:opacity-75 rounded p-0.5 cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+            {(filterMinAmount.trim() !== '' || filterMaxAmount.trim() !== '') && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container text-on-surface text-xs font-mono font-semibold">
+                Monto: {filterMinAmount ? `$${filterMinAmount}` : '$0'} –{' '}
+                {filterMaxAmount ? `$${filterMaxAmount}` : '∞'}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilterMinAmount('');
+                    setFilterMaxAmount('');
+                  }}
+                  className="hover:opacity-75 rounded p-0.5 cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+            {filterFxDiff !== 'all' && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-secondary/10 text-secondary text-xs font-semibold">
+                {filterFxDiff === 'savings' ? 'Ahorro BCV' : 'Sobrecosto BCV'}
+                <button
+                  type="button"
+                  onClick={() => setFilterFxDiff('all')}
+                  className="hover:bg-secondary/20 rounded p-0.5 cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+            {activeAdvancedFilterCount +
+              (selectedDateFilter ? 1 : 0) +
+              (activeCategoryFilter && !filterCategoryId ? 1 : 0) >
+              1 && (
+              <button
+                type="button"
+                onClick={clearAllFilters}
+                className="text-xs font-semibold text-secondary hover:underline px-1.5 py-0.5 cursor-pointer"
+              >
+                Limpiar todo
+              </button>
             )}
           </div>
         )}
@@ -413,13 +802,57 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
         </div>
       </div>
 
-      {/* Cabecera de Columnas estilo Stitch */}
+      {/* Cabecera de Columnas ordenable estilo Stitch */}
       {displayedExpenses.length > 0 && (
         <div className="hidden sm:grid sm:grid-cols-12 px-6 py-2.5 bg-surface-container-low/60 border-b border-slate-100 text-[10px] font-mono uppercase tracking-wider text-on-surface-variant font-semibold">
-          <div className="col-span-2">Fecha</div>
-          <div className="col-span-4">Concepto & Tasa BCV</div>
-          <div className="col-span-3">Categoría / Subcategoría</div>
-          <div className="col-span-3 text-right">Monto </div>
+          <button
+            type="button"
+            onClick={() =>
+              setSortOrder((prev) => (prev === 'recent' ? 'oldest' : 'recent'))
+            }
+            className={`col-span-2 flex items-center gap-1 text-left hover:text-on-surface transition-colors cursor-pointer ${
+              sortOrder === 'recent' || sortOrder === 'oldest' ? 'text-secondary' : ''
+            }`}
+            title="Ordenar por fecha"
+          >
+            <span>Fecha</span>
+            <span>{sortOrder === 'oldest' ? '↑' : sortOrder === 'recent' ? '↓' : ''}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSortOrder('alpha_asc')}
+            className={`col-span-4 flex items-center gap-1 text-left hover:text-on-surface transition-colors cursor-pointer ${
+              sortOrder === 'alpha_asc' ? 'text-secondary' : ''
+            }`}
+            title="Ordenar alfabéticamente por concepto"
+          >
+            <span>Concepto & Tasa BCV</span>
+            {sortOrder === 'alpha_asc' && <span>A–Z</span>}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSortOrder('category')}
+            className={`col-span-3 flex items-center gap-1 text-left hover:text-on-surface transition-colors cursor-pointer ${
+              sortOrder === 'category' ? 'text-secondary' : ''
+            }`}
+            title="Ordenar por categoría"
+          >
+            <span>Categoría / Subcategoría</span>
+            {sortOrder === 'category' && <span>A–Z</span>}
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              setSortOrder((prev) => (prev === 'highest' ? 'lowest' : 'highest'))
+            }
+            className={`col-span-3 flex items-center justify-end gap-1 text-right hover:text-on-surface transition-colors cursor-pointer ${
+              sortOrder === 'highest' || sortOrder === 'lowest' ? 'text-secondary' : ''
+            }`}
+            title="Ordenar por monto"
+          >
+            <span>{sortOrder === 'lowest' ? '↑' : sortOrder === 'highest' ? '↓' : ''}</span>
+            <span>Monto</span>
+          </button>
         </div>
       )}
 
@@ -428,23 +861,20 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
           <div className="w-12 h-12 rounded-xl bg-surface-container-low flex items-center justify-center mx-auto mb-3 text-on-surface-variant">
             <Receipt className="w-6 h-6" />
           </div>
-          {searchQuery.trim() || selectedDateFilter ? (
+          {searchQuery.trim() || selectedDateFilter || activeAdvancedFilterCount > 0 ? (
             <>
               <h3 className="text-sm font-bold text-on-surface">
                 No se encontraron movimientos con los filtros actuales
               </h3>
               <p className="text-xs text-on-surface-variant mt-1">
                 {!searchAllMonths
-                  ? 'Prueba con otro término o activa "Buscar en todos los meses".'
+                  ? 'Prueba ajustando los filtros o activa "Todos los meses".'
                   : 'No hay coincidencias en ningún mes registrado.'}
               </p>
               <div className="mt-3 flex items-center justify-center gap-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    setSearchQuery('');
-                    onClearDateFilter?.();
-                  }}
+                  onClick={clearAllFilters}
                   className="px-3 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-on-surface transition-colors cursor-pointer"
                 >
                   Limpiar filtros

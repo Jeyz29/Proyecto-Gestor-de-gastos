@@ -12,8 +12,21 @@
       href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,300..900;1,300..900&family=JetBrains+Mono:ital,wght@0,400..700;1,400..700&display=swap"
       rel="stylesheet"
     />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('g_budget_theme');
+          var prefersDark =
+            window.matchMedia &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (saved === 'dark' || (!saved && prefersDark)) {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="bg-[#f8f9ff] text-[#0b1c30] antialiased selection:bg-[#86f2e4] selection:text-[#00201d]">
+  <body class="bg-surface text-on-surface antialiased selection:bg-[#86f2e4] selection:text-[#00201d]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

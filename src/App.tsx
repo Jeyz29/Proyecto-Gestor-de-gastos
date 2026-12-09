@@ -18,6 +18,8 @@ import {
   ShieldCheck,
   Plus,
   ArrowUpRight,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase, DEMO_CREDENTIALS } from './services/supabaseClient.ts';
@@ -79,10 +81,33 @@ export const App: React.FC = () => {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
     return localStorage.getItem('g_budget_sidebar_collapsed') === 'true';
   });
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
+    const saved = localStorage.getItem('g_budget_theme');
+    if (saved === 'dark') return true;
+    if (saved === 'light') return false;
+    return (
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches
+    );
+  });
 
   useEffect(() => {
     localStorage.setItem('g_budget_sidebar_collapsed', String(isSidebarCollapsed));
   }, [isSidebarCollapsed]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.add('theme-transitioning');
+    if (isDarkMode) {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+    // Forzar reflow para que el cambio de tema ocurra en un solo frame sincronizado
+    void root.offsetHeight;
+    root.classList.remove('theme-transitioning');
+    localStorage.setItem('g_budget_theme', isDarkMode ? 'dark' : 'light');
+  }, [isDarkMode]);
 
   // Estado de las tasas BCV (Dólar y Euro)
   const [bcvInfo, setBcvInfo] = useState<BcvRateInfo>({
@@ -866,6 +891,19 @@ export const App: React.FC = () => {
                 </span>
               )}
               <button
+                type="button"
+                onClick={() => setIsDarkMode((prev) => !prev)}
+                className="inline-flex items-center justify-center p-2 rounded-lg bg-surface-container-low text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
+                title={isDarkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+                aria-label={isDarkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+              >
+                {isDarkMode ? (
+                  <Sun className="w-3.5 h-3.5 text-amber-400" />
+                ) : (
+                  <Moon className="w-3.5 h-3.5 text-slate-600" />
+                )}
+              </button>
+              <button
                 onClick={() => setIsCategoryModalOpen(true)}
                 className="inline-flex items-center justify-center p-2 rounded-lg bg-surface-container-low text-xs font-semibold text-on-surface cursor-pointer"
                 title="Categorías"
@@ -1004,6 +1042,20 @@ export const App: React.FC = () => {
                 </>
               )}
             </div>
+
+            <button
+              type="button"
+              onClick={() => setIsDarkMode((prev) => !prev)}
+              className="hidden sm:inline-flex items-center justify-center p-2 rounded-xl bg-surface-container-low hover:bg-surface-container border border-slate-200/50 text-on-surface transition-colors cursor-pointer"
+              title={isDarkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+              aria-label={isDarkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+            >
+              {isDarkMode ? (
+                <Sun className="w-4 h-4 text-amber-400" />
+              ) : (
+                <Moon className="w-4 h-4 text-slate-600" />
+              )}
+            </button>
 
             <button
               onClick={() => setIsCategoryModalOpen(true)}
