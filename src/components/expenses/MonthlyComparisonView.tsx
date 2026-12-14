@@ -22,6 +22,7 @@ import {
   RefreshCw,
   BarChart2,
   Sparkles,
+  Package,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -32,6 +33,7 @@ import {
   CartesianGrid,
   Tooltip,
 } from 'recharts';
+import { ProductComparisonTab } from './ProductComparisonTab.tsx';
 import type { Category, Subcategory, MonthlyCategoryHistory } from '../../types/index.ts';
 import {
   formatCurrency,
@@ -84,6 +86,7 @@ export const MonthlyComparisonView: React.FC<MonthlyComparisonViewProps> = ({
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({});
   const [rangeMonthsCount, setRangeMonthsCount] = useState<3 | 6 | 12>(6);
   const [showSecondaryCurrency, setShowSecondaryCurrency] = useState<boolean>(true);
+  const [comparisonSubTab, setComparisonSubTab] = useState<'overview' | 'products'>('overview');
 
   const previousMonth = useMemo(() => shiftMonth(selectedMonth, -1), [selectedMonth]);
 
@@ -492,6 +495,52 @@ export const MonthlyComparisonView: React.FC<MonthlyComparisonViewProps> = ({
         </div>
       </div>
 
+      {/* Sub-pestañas de Comparativa Mensual */}
+      <div className="inline-flex items-center p-1 rounded-xl bg-surface-container-low border border-slate-200/60 gap-1">
+        <button
+          type="button"
+          onClick={() => setComparisonSubTab('overview')}
+          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+            comparisonSubTab === 'overview'
+              ? 'bg-surface-container-lowest text-on-surface shadow-2xs'
+              : 'text-on-surface-variant hover:text-on-surface'
+          }`}
+        >
+          <Layers
+            className={`w-4 h-4 ${
+              comparisonSubTab === 'overview' ? 'text-secondary' : 'text-on-surface-variant'
+            }`}
+          />
+          <span>Resumen por Categoría</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setComparisonSubTab('products')}
+          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+            comparisonSubTab === 'products'
+              ? 'bg-surface-container-lowest text-on-surface shadow-2xs'
+              : 'text-on-surface-variant hover:text-on-surface'
+          }`}
+        >
+          <Package
+            className={`w-4 h-4 ${
+              comparisonSubTab === 'products' ? 'text-secondary' : 'text-on-surface-variant'
+            }`}
+          />
+          <span>Detalle por Producto</span>
+        </button>
+      </div>
+
+      {comparisonSubTab === 'products' ? (
+        <ProductComparisonTab
+          selectedMonth={selectedMonth}
+          previousMonth={previousMonth}
+          categories={categories}
+          currentBcvRate={currentBcvRate}
+          showSecondaryCurrency={showSecondaryCurrency}
+        />
+      ) : (
+        <>
       {/* 2. 4 Summary KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
         {/* Card 1: Mes Actual */}
@@ -1363,6 +1412,8 @@ export const MonthlyComparisonView: React.FC<MonthlyComparisonViewProps> = ({
           </div>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 };

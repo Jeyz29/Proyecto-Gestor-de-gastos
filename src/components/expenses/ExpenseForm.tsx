@@ -72,7 +72,9 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
   const [showSuggestions, setShowSuggestions] = useState<boolean>(false);
   const [highlightedIndex, setHighlightedIndex] = useState<number>(-1);
   const suggestionContainerRef = useRef<HTMLDivElement>(null);
+  const descriptionInputRef = useRef<HTMLInputElement>(null);
   const amountInputRef = useRef<HTMLInputElement>(null);
+  const suppressFocusSuggestionsRef = useRef<boolean>(false);
 
   // Estado de la tasa BCV específica para la fecha seleccionada en el formulario
   const [dateUsdRate, setDateUsdRate] = useState<number>(currentBcvRate);
@@ -336,7 +338,12 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
       setRawAmount('');
       setDescription('');
       setShowSuggestions(false);
+      setHighlightedIndex(-1);
       loadHistoryForAutocomplete();
+      suppressFocusSuggestionsRef.current = true;
+      requestAnimationFrame(() => {
+        descriptionInputRef.current?.focus();
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al guardar el gasto');
     } finally {
@@ -410,10 +417,17 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
             Descripción / Concepto
           </label>
           <input
+            ref={descriptionInputRef}
             id="expense-description-input"
             type="text"
             value={description}
-            onFocus={() => setShowSuggestions(true)}
+            onFocus={() => {
+              if (suppressFocusSuggestionsRef.current) {
+                suppressFocusSuggestionsRef.current = false;
+                return;
+              }
+              setShowSuggestions(true);
+            }}
             onChange={(e) => {
               setDescription(e.target.value);
               setShowSuggestions(true);
